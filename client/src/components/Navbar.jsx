@@ -61,7 +61,7 @@ const Navbar = () => {
           {isAuthenticated ? (
             <>
               <span className="hidden sm:block text-sm text-[var(--color-muted)]">
-                Hey, <span className="text-white font-medium">{user?.username}</span>
+                Hey, <span className="text-white font-medium">{user?.name}</span>
               </span>
               <button
                 id="navbar-logout"

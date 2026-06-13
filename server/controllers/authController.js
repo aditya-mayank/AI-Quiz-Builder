@@ -23,6 +23,7 @@ const sendTokenResponse = (user, statusCode, res) => {
       success: true,
       user: {
         _id: user._id,
+        name: user.name,
         username: user.username,
         email: user.email,
       },
@@ -34,11 +35,11 @@ const sendTokenResponse = (user, statusCode, res) => {
 // @access Public
 const register = async (req, res, next) => {
   try {
-    const { username, email, password } = req.body;
+    const { name, username, email, password } = req.body;
 
     // Basic input validation
-    if (!username || !email || !password) {
-      return res.status(400).json({ error: 'Please provide username, email, and password.' });
+    if (!name || !username || !email || !password) {
+      return res.status(400).json({ error: 'Please provide name, username, email, and password.' });
     }
     if (password.length < 6) {
       return res.status(400).json({ error: 'Password must be at least 6 characters.' });
@@ -52,7 +53,7 @@ const register = async (req, res, next) => {
     }
 
     // Create the user — the pre-save hook in User.js will hash the password
-    const user = await User.create({ username, email, passwordHash: password });
+    const user = await User.create({ name, username, email, passwordHash: password });
 
     sendTokenResponse(user, 201, res);
   } catch (error) {

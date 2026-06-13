@@ -56,7 +56,7 @@ const Dashboard = () => {
       <div className="flex items-center justify-between mb-10">
         <div>
           <h1 className="text-3xl font-bold text-white">
-            Welcome back, <span style={{ color: 'var(--color-primary)' }}>{user?.username}</span> 👋
+            Welcome back, <span style={{ color: 'var(--color-primary)' }}>{user?.name}</span> 👋
           </h1>
           <p className="text-[var(--color-muted)] mt-1 text-sm">
             {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}

@@ -7,7 +7,13 @@ const Signup = () => {
   const navigate = useNavigate();
   const setUser = useAuthStore((s) => s.setUser);
 
-  const [form, setForm] = useState({ username: '', email: '', password: '', confirmPassword: '' });
+  const [form, setForm] = useState({
+    name: '',
+    username: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+  });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -18,7 +24,7 @@ const Signup = () => {
     e.preventDefault();
     setError('');
 
-    if (!form.username || !form.email || !form.password || !form.confirmPassword) {
+    if (!form.name || !form.username || !form.email || !form.password || !form.confirmPassword) {
       setError('Please fill in all fields.');
       return;
     }
@@ -34,6 +40,7 @@ const Signup = () => {
     setLoading(true);
     try {
       const res = await registerUser({
+        name: form.name,
         username: form.username,
         email: form.email,
         password: form.password,
@@ -47,6 +54,8 @@ const Signup = () => {
     }
   };
 
+  const inputBase =
+    'w-full px-4 py-3 rounded-lg text-white text-sm outline-none transition-all duration-200';
   const inputStyle = {
     background: 'rgba(255,255,255,0.05)',
     border: '1px solid var(--color-border)',
@@ -65,8 +74,8 @@ const Signup = () => {
         value={form[name]}
         onChange={handleChange}
         placeholder={placeholder}
-        className="w-full px-4 py-3 rounded-lg text-white text-sm outline-none transition-all duration-200"
-        style={inputStyle}
+        className={inputBase}
+        style={{ ...inputStyle }}
         onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
         onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')}
       />
@@ -104,10 +113,11 @@ const Signup = () => {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" id="signup-form">
-            {renderInput('signup-username', 'username', 'text', 'coolquizmaster', 'Username', 'username')}
-            {renderInput('signup-email', 'email', 'email', 'you@example.com', 'Email', 'email')}
-            {renderInput('signup-password', 'password', 'password', '••••••••', 'Password (min. 6 characters)', 'new-password')}
-            {renderInput('signup-confirm', 'confirmPassword', 'password', '••••••••', 'Confirm Password', 'new-password')}
+            {renderInput('signup-name',     'name',            'text',     'Aditya Mayank',    'Full Name',                   'name')}
+            {renderInput('signup-username', 'username',        'text',     'aditya_mayank',    'Username',                    'username')}
+            {renderInput('signup-email',    'email',           'email',    'you@example.com',  'Email',                       'email')}
+            {renderInput('signup-password', 'password',        'password', '••••••••',         'Password (min. 6 characters)','new-password')}
+            {renderInput('signup-confirm',  'confirmPassword', 'password', '••••••••',         'Confirm Password',            'new-password')}
 
             <button
               id="signup-submit"
