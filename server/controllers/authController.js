@@ -41,8 +41,14 @@ const register = async (req, res, next) => {
     if (!name || !username || !email || !password) {
       return res.status(400).json({ error: 'Please provide name, username, email, and password.' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    }
+    const passwordRules = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-={}|;:,.<>?]).{8,}$/;
+    if (!passwordRules.test(password)) {
+      return res.status(400).json({
+        error: 'Password must include an uppercase letter, a lowercase letter, a number, and a special character.',
+      });
     }
 
     // Check for duplicates before attempting to save

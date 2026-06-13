@@ -28,8 +28,12 @@ const Signup = () => {
       setError('Please fill in all fields.');
       return;
     }
-    if (form.password.length < 6) {
-      setError('Password must be at least 6 characters.');
+
+    const passwordRules = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-={}|;:,.<>?]).{8,}$/;
+    if (!passwordRules.test(form.password)) {
+      setError(
+        'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character (e.g. !@#$%).'
+      );
       return;
     }
     if (form.password !== form.confirmPassword) {
@@ -113,11 +117,39 @@ const Signup = () => {
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="flex flex-col gap-4" id="signup-form">
-            {renderInput('signup-name',     'name',            'text',     'Aditya Mayank',    'Full Name',                   'name')}
-            {renderInput('signup-username', 'username',        'text',     'aditya_mayank',    'Username',                    'username')}
-            {renderInput('signup-email',    'email',           'email',    'you@example.com',  'Email',                       'email')}
-            {renderInput('signup-password', 'password',        'password', '••••••••',         'Password (min. 6 characters)','new-password')}
-            {renderInput('signup-confirm',  'confirmPassword', 'password', '••••••••',         'Confirm Password',            'new-password')}
+            {renderInput('signup-name',     'name',            'text',     'John Doe',         'Full Name',       'name')}
+            {renderInput('signup-username', 'username',        'text',     'johndoe_42',       'Username',        'username')}
+            {renderInput('signup-email',    'email',           'email',    'you@example.com',  'Email',           'email')}
+
+            {/* Password with requirements hint */}
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="signup-password" className="text-sm font-medium text-[var(--color-muted)]">
+                Password
+              </label>
+              <input
+                id="signup-password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={handleChange}
+                placeholder="••••••••"
+                className={inputBase}
+                style={{ ...inputStyle }}
+                onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
+                onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')}
+              />
+              <p className="text-xs text-[var(--color-muted)] leading-relaxed">
+                Must be <span className="text-white">8+ characters</span> with at least one{' '}
+                <span className="text-white">uppercase</span>,{' '}
+                <span className="text-white">lowercase</span>,{' '}
+                <span className="text-white">number</span>, and{' '}
+                <span className="text-white">special character</span>{' '}
+                <span className="opacity-60">(e.g. !@#$%)</span>
+              </p>
+            </div>
+
+            {renderInput('signup-confirm',  'confirmPassword', 'password', '••••••••',         'Confirm Password','new-password')}
 
             <button
               id="signup-submit"
