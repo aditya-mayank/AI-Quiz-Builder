@@ -30,12 +30,13 @@ const userSchema = new mongoose.Schema(
 );
 
 // Pre-save hook: hash the password before storing it
-userSchema.pre('save', async function (next) {
+// NOTE: In Mongoose v7+, async pre-hooks do NOT receive a next() callback.
+// Simply return early or let the async function resolve naturally.
+userSchema.pre('save', async function () {
   // Only hash if the password field was modified (avoids re-hashing on other updates)
-  if (!this.isModified('passwordHash')) return next();
+  if (!this.isModified('passwordHash')) return;
   const salt = await bcrypt.genSalt(12);
   this.passwordHash = await bcrypt.hash(this.passwordHash, salt);
-  next();
 });
 
 // Instance method to compare a plain password against the stored hash
