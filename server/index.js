@@ -1,8 +1,10 @@
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 require('dotenv').config();
 
 const connectDB = require('./config/db');
+const authRoutes = require('./routes/authRoutes');
 const quizRoutes = require('./routes/quizRoutes');
 
 const app = express();
@@ -16,8 +18,8 @@ const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:5175',
-  process.env.CLIENT_URL, // Production frontend URL (set in .env)
-].filter(Boolean); // Remove undefined if CLIENT_URL is not set
+  process.env.CLIENT_URL,
+].filter(Boolean);
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -27,18 +29,20 @@ app.use(cors({
       callback(new Error(`CORS blocked for origin: ${origin}`));
     }
   },
-  credentials: true,
+  credentials: true, // Required for cookies to be sent cross-origin
 }));
 
-// ── Body Parsing ─────────────────────────────────────────────────────
+// ── Body & Cookie Parsing ────────────────────────────────────────────
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+app.use(cookieParser()); // Parses req.cookies so verifyToken can read the JWT cookie
 
 // ── Routes ───────────────────────────────────────────────────────────
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', db: 'connected' });
+  res.json({ status: 'ok' });
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/quizzes', quizRoutes);
 
 // ── 404 Handler ──────────────────────────────────────────────────────

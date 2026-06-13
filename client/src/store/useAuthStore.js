@@ -1,13 +1,33 @@
 import { create } from 'zustand';
+import api from '../services/api';
 
 const useAuthStore = create((set) => ({
   user: null,
   isAuthenticated: false,
-  token: null,
+  isLoading: true, // true on first load while we check the session
 
-  setUser: (user, token) => set({ user, isAuthenticated: true, token }),
+  // Called on app mount to hydrate state from the existing cookie session
+  checkAuth: async () => {
+    try {
+      const res = await api.get('/auth/me');
+      set({ user: res.data.user, isAuthenticated: true, isLoading: false });
+    } catch {
+      set({ user: null, isAuthenticated: false, isLoading: false });
+    }
+  },
 
-  logout: () => set({ user: null, isAuthenticated: false, token: null }),
+  // Called after a successful login or register API response
+  setUser: (user) => set({ user, isAuthenticated: true, isLoading: false }),
+
+  // Called on logout button — hits the backend to clear the cookie, then resets state
+  logout: async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // Even if the request fails, clear the local state
+    }
+    set({ user: null, isAuthenticated: false, isLoading: false });
+  },
 }));
 
 export default useAuthStore;

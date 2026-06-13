@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
-import Navbar from './components/Navbar';
+import Navbar         from './components/Navbar';
+import ProtectedRoute from './components/ProtectedRoute';
+import useAuthStore   from './store/useAuthStore';
 
 import Landing    from './pages/Landing';
 import Login      from './pages/Login';
@@ -15,31 +17,36 @@ import Results    from './pages/Results';
 import History    from './pages/History';
 import Analytics  from './pages/Analytics';
 
-import api from './services/api';
-
 function App() {
+  const checkAuth = useAuthStore((s) => s.checkAuth);
+
+  // On first render, attempt to restore the session from the HTTP-only cookie.
+  // If the cookie is valid, useAuthStore will be populated silently.
   useEffect(() => {
-    api.get('/health')
-      .then((res) => console.log('Backend:', res.data))
-      .catch((err) => console.error('Backend unreachable:', err.message));
-  }, []);
+    checkAuth();
+  }, [checkAuth]);
 
   return (
     <BrowserRouter>
       <Navbar />
       <main className="pt-16">
         <Routes>
-          <Route path="/"                   element={<Landing />} />
-          <Route path="/login"              element={<Login />} />
-          <Route path="/signup"             element={<Signup />} />
-          <Route path="/dashboard"          element={<Dashboard />} />
-          <Route path="/host/create"        element={<CreateQuiz />} />
-          <Route path="/quiz/:id"           element={<QuizPreview />} />
-          <Route path="/room/create"        element={<CreateRoom />} />
-          <Route path="/play/:roomId"       element={<LiveQuiz />} />
-          <Route path="/results/:attemptId" element={<Results />} />
-          <Route path="/history"            element={<History />} />
-          <Route path="/analytics"          element={<Analytics />} />
+          {/* Public routes */}
+          <Route path="/"       element={<Landing />} />
+          <Route path="/login"  element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+
+          {/* Protected routes */}
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/host/create" element={<ProtectedRoute><CreateQuiz /></ProtectedRoute>} />
+          <Route path="/quiz/:id"    element={<ProtectedRoute><QuizPreview /></ProtectedRoute>} />
+          <Route path="/room/create" element={<ProtectedRoute><CreateRoom /></ProtectedRoute>} />
+          <Route path="/play/:roomId" element={<ProtectedRoute><LiveQuiz /></ProtectedRoute>} />
+          <Route path="/results/:attemptId" element={<ProtectedRoute><Results /></ProtectedRoute>} />
+          <Route path="/history"   element={<ProtectedRoute><History /></ProtectedRoute>} />
+          <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+
+          {/* 404 */}
           <Route
             path="*"
             element={
