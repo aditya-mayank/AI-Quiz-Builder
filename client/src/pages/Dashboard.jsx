@@ -1,14 +1,16 @@
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useAuthStore from '../store/useAuthStore';
+import { getUserAnalytics } from '../services/analyticsService';
 
-const StatCard = ({ label, value, icon }) => (
+const StatCard = ({ label, value, icon, accent }) => (
   <div
     className="rounded-xl p-5 border flex items-center gap-4"
     style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
   >
     <div
       className="w-10 h-10 rounded-lg flex items-center justify-center text-xl flex-shrink-0"
-      style={{ background: 'rgba(124,58,237,0.15)' }}
+      style={{ background: accent || 'rgba(124,58,237,0.15)' }}
     >
       {icon}
     </div>
@@ -49,6 +51,22 @@ const ActionCard = ({ to, icon, title, description, accent }) => (
 const Dashboard = () => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const [stats, setStats] = useState(null);
+  const [recentAttempts, setRecentAttempts] = useState([]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const res = await getUserAnalytics();
+        setStats(res.data.data.overview);
+        setRecentAttempts(res.data.data.recentAttempts || []);
+      } catch (err) {
+        // If analytics fail, just show zeros
+        console.error('Failed to load analytics:', err);
+      }
+    };
+    fetchData();
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -78,11 +96,12 @@ const Dashboard = () => {
         </button>
       </div>
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
-        <StatCard icon="🧩" label="Quizzes Created" value="0" />
-        <StatCard icon="🎮" label="Games Hosted" value="0" />
-        <StatCard icon="🏆" label="Total Players" value="0" />
+      {/* Stats Row — Live Data */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-10">
+        <StatCard icon="🎮" label="Quizzes Taken" value={stats?.totalAttempts || 0} accent="rgba(124,58,237,0.15)" />
+        <StatCard icon="⭐" label="Avg Score" value={stats?.avgScore || 0} accent="rgba(234,179,8,0.15)" />
+        <StatCard icon="🎯" label="Accuracy" value={`${stats?.accuracy || 0}%`} accent="rgba(34,197,94,0.15)" />
+        <StatCard icon="✅" label="Total Correct" value={stats?.totalCorrect || 0} accent="rgba(59,130,246,0.15)" />
       </div>
 
       {/* Quick Actions */}
@@ -96,7 +115,7 @@ const Dashboard = () => {
           accent="var(--color-primary)"
         />
         <ActionCard
-          to="/play/join"
+          to="/join"
           icon="🎮"
           title="Join a Game"
           description="Enter a room code to join a live multiplayer quiz."
@@ -105,17 +124,57 @@ const Dashboard = () => {
       </div>
 
       {/* Recent Attempts */}
-      <h2 className="text-lg font-semibold text-white mb-4">Recent Attempts</h2>
-      <div
-        className="rounded-xl border p-8 text-center"
-        style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
-      >
-        <p className="text-4xl mb-3">📋</p>
-        <p className="text-white font-medium">No attempts yet</p>
-        <p className="text-[var(--color-muted)] text-sm mt-1">
-          Create or join a quiz to see your results here.
-        </p>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold text-white">Recent Attempts</h2>
+        {recentAttempts.length > 0 && (
+          <Link to="/history" className="text-sm text-[var(--color-primary)] hover:underline">
+            View All →
+          </Link>
+        )}
       </div>
+      
+      {recentAttempts.length === 0 ? (
+        <div
+          className="rounded-xl border p-8 text-center"
+          style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
+        >
+          <p className="text-4xl mb-3">📋</p>
+          <p className="text-white font-medium">No attempts yet</p>
+          <p className="text-[var(--color-muted)] text-sm mt-1">
+            Create or join a quiz to see your results here.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {recentAttempts.slice(0, 5).map((a) => {
+            const acc = a.totalQuestions > 0 ? Math.round((a.correctCount / a.totalQuestions) * 100) : 0;
+            return (
+              <Link
+                key={a._id}
+                to={`/results/${a._id}`}
+                className="flex items-center justify-between p-4 rounded-xl border transition-all hover:border-[var(--color-primary)]"
+                style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div 
+                    className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${acc >= 70 ? 'text-green-400' : acc >= 40 ? 'text-yellow-400' : 'text-red-400'}`}
+                    style={{ background: acc >= 70 ? 'rgba(34,197,94,0.12)' : acc >= 40 ? 'rgba(234,179,8,0.12)' : 'rgba(239,68,68,0.12)' }}
+                  >
+                    {acc}%
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-white font-medium text-sm truncate">{a.quizTopic}</h3>
+                    <p className="text-xs text-[var(--color-muted)]">
+                      {a.correctCount}/{a.totalQuestions} correct · {new Date(a.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[var(--color-primary)] font-bold shrink-0 ml-4">{a.score} pts</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

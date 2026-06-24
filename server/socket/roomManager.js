@@ -32,10 +32,12 @@ RoomState shape:
 }
 */
 
-const createRoomState = (roomCode, hostSocketId, questions, difficulty) => {
+const createRoomState = (roomCode, hostSocketId, questions, difficulty, roomId, quizId) => {
   const roomState = {
     roomCode,
     hostSocketId,
+    roomId,
+    quizId,
     status: 'waiting',
     difficulty: difficulty || 'medium',
     currentQuestionIndex: 0,

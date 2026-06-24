@@ -29,6 +29,7 @@ const LiveQuiz = () => {
   const [explanation, setExplanation] = useState('');
   const [autoAdvanceIn, setAutoAdvanceIn] = useState(0);
   const [myScore, setMyScore] = useState(0);
+  const [myAttemptId, setMyAttemptId] = useState(null);
   const autoAdvanceRef = useRef(null);
 
   useEffect(() => {
@@ -87,7 +88,13 @@ const LiveQuiz = () => {
       setGameState('finished');
       setPlayers(data.leaderboard);
       const me = data.leaderboard.find(p => p.username === user?.username);
-      if (me) setMyScore(me.score);
+      if (me) {
+        setMyScore(me.score);
+        // Get this user's attemptId for the review link
+        if (data.attemptIds && data.attemptIds[me.userId]) {
+          setMyAttemptId(data.attemptIds[me.userId]);
+        }
+      }
       if (autoAdvanceRef.current) clearInterval(autoAdvanceRef.current);
     };
 
@@ -227,12 +234,23 @@ const LiveQuiz = () => {
             </div>
           )}
 
-          <button
-            onClick={() => navigate('/dashboard')}
-            className="px-8 py-3 rounded-xl border border-[var(--color-border)] text-white font-medium hover:bg-white/5 transition-colors"
-          >
-            Back to Dashboard
-          </button>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            {myAttemptId && (
+              <button
+                onClick={() => navigate(`/results/${myAttemptId}`)}
+                className="px-8 py-3 rounded-xl text-white font-bold transition-all duration-200 hover:opacity-90"
+                style={{ background: 'linear-gradient(135deg, var(--color-primary), #9333ea)' }}
+              >
+                📝 Review My Answers
+              </button>
+            )}
+            <button
+              onClick={() => navigate('/dashboard')}
+              className="px-8 py-3 rounded-xl border border-[var(--color-border)] text-white font-medium hover:bg-white/5 transition-colors"
+            >
+              Back to Dashboard
+            </button>
+          </div>
         </div>
       </div>
     );
