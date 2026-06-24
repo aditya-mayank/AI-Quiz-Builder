@@ -6,30 +6,45 @@
 // activeRooms maps roomCode (string) -> RoomState object
 const activeRooms = new Map();
 
+// Difficulty-based time limits (in seconds)
+const TIME_LIMITS = {
+  easy: 25,
+  medium: 15,
+  hard: 10,
+};
+
+const getTimeLimit = (difficulty) => TIME_LIMITS[difficulty] || 15;
+
 /*
 RoomState shape:
 {
   roomCode: string,
   hostSocketId: string,
-  status: 'waiting' | 'active' | 'finished',
+  status: 'waiting' | 'active' | 'reviewing' | 'finished',
+  difficulty: 'easy' | 'medium' | 'hard',
   currentQuestionIndex: number,
+  timeLimit: number,
   questions: Array<{ questionText, options, correctAnswer, explanation }>,
-  players: Map<socketId, { userId, username, score, hasAnswered }>,
+  players: Map<socketId, { userId, username, score, currentAnswer, hasAnswered }>,
   timerId: NodeJS.Timeout | null,
+  autoAdvanceTimerId: NodeJS.Timeout | null,
   timeRemaining: number
 }
 */
 
-const createRoomState = (roomCode, hostSocketId, questions) => {
+const createRoomState = (roomCode, hostSocketId, questions, difficulty) => {
   const roomState = {
     roomCode,
     hostSocketId,
     status: 'waiting',
+    difficulty: difficulty || 'medium',
     currentQuestionIndex: 0,
+    timeLimit: getTimeLimit(difficulty),
     questions,
     players: new Map(), // socketId -> player details
     timerId: null,
-    timeRemaining: 15,
+    autoAdvanceTimerId: null,
+    timeRemaining: getTimeLimit(difficulty),
   };
   activeRooms.set(roomCode, roomState);
   return roomState;
@@ -41,8 +56,9 @@ const getRoomState = (roomCode) => {
 
 const removeRoomState = (roomCode) => {
   const room = activeRooms.get(roomCode);
-  if (room && room.timerId) {
-    clearInterval(room.timerId);
+  if (room) {
+    if (room.timerId) clearInterval(room.timerId);
+    if (room.autoAdvanceTimerId) clearTimeout(room.autoAdvanceTimerId);
   }
   activeRooms.delete(roomCode);
 };
@@ -59,5 +75,6 @@ module.exports = {
   createRoomState,
   getRoomState,
   removeRoomState,
-  getPlayerList
+  getPlayerList,
+  getTimeLimit,
 };

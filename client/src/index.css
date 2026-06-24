@@ -56,3 +56,14 @@ input[type='range']::-moz-range-thumb {
   border: 2px solid #fff;
   box-shadow: 0 0 8px rgba(124, 58, 237, 0.5);
 }
+
+/* Keyframe animations for live quiz components */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0);   }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1);   }
+  50%      { opacity: 0.4; transform: scale(0.8); }
+}
