@@ -1,9 +1,27 @@
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { createRoom } from '../services/roomService';
 
 const CreateRoom = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [isCreating, setIsCreating] = useState(false);
   const quizId = searchParams.get('quizId');
   const topic  = searchParams.get('topic');
+
+  const handleStartHosting = async () => {
+    try {
+      setIsCreating(true);
+      const res = await createRoom({ quizId });
+      const { roomCode } = res.data.data;
+      navigate(`/host/lobby/${roomCode}`);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to start hosting. Please try again.');
+    } finally {
+      setIsCreating(false);
+    }
+  };
 
   return (
     <div className="flex items-center justify-center min-h-screen px-4">
@@ -50,7 +68,7 @@ const CreateRoom = () => {
           </div>
         )}
 
-        {/* Coming soon notice */}
+        {/* Next step notice */}
         <div
           className="rounded-xl p-5 mb-8 border"
           style={{
@@ -59,24 +77,23 @@ const CreateRoom = () => {
           }}
         >
           <p className="text-sm font-semibold text-[var(--color-primary)] mb-1">
-            🚀 Room Creation — Coming in Week 5
+            🚀 Ready to Host
           </p>
           <p className="text-xs text-[var(--color-muted)] leading-relaxed">
-            The live multiplayer room system is being built next. Your quiz is saved and will be
-            available to host once the room engine is ready.
+            Click 'Start Hosting' below to generate your 6-digit room code and open the lobby for participants to join.
           </p>
         </div>
 
         {/* Action buttons */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-          <Link
-            to="/host/create"
-            id="create-another-quiz-btn"
-            className="px-6 py-3 rounded-xl text-white font-semibold text-sm transition-all duration-200 hover:opacity-90"
+          <button
+            onClick={handleStartHosting}
+            disabled={isCreating || !quizId}
+            className="px-6 py-3 rounded-xl text-white font-semibold text-sm transition-all duration-200 hover:opacity-90 disabled:opacity-50"
             style={{ background: 'linear-gradient(135deg, var(--color-primary), #9333ea)' }}
           >
-            ✨ Create Another Quiz
-          </Link>
+            {isCreating ? 'Generating Code...' : '✨ Start Hosting'}
+          </button>
           <Link
             to="/dashboard"
             id="back-to-dashboard-btn"

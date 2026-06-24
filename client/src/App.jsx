@@ -12,6 +12,8 @@ import Dashboard  from './pages/Dashboard';
 import CreateQuiz from './pages/CreateQuiz';
 import QuizPreview from './pages/QuizPreview';
 import CreateRoom from './pages/CreateRoom';
+import HostLobby  from './pages/HostLobby';
+import JoinRoom   from './pages/JoinRoom';
 import LiveQuiz   from './pages/LiveQuiz';
 import Results    from './pages/Results';
 import History    from './pages/History';
@@ -41,7 +43,9 @@ function App() {
           <Route path="/host/create" element={<ProtectedRoute><CreateQuiz /></ProtectedRoute>} />
           <Route path="/quiz/:id"    element={<ProtectedRoute><QuizPreview /></ProtectedRoute>} />
           <Route path="/room/create" element={<ProtectedRoute><CreateRoom /></ProtectedRoute>} />
-          <Route path="/play/:roomId" element={<ProtectedRoute><LiveQuiz /></ProtectedRoute>} />
+          <Route path="/host/lobby/:roomCode" element={<ProtectedRoute><HostLobby /></ProtectedRoute>} />
+          <Route path="/join" element={<ProtectedRoute><JoinRoom /></ProtectedRoute>} />
+          <Route path="/play/:roomCode" element={<ProtectedRoute><LiveQuiz /></ProtectedRoute>} />
           <Route path="/results/:attemptId" element={<ProtectedRoute><Results /></ProtectedRoute>} />
           <Route path="/history"   element={<ProtectedRoute><History /></ProtectedRoute>} />
           <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />

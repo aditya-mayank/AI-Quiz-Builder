@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import useAuthStore from '../store/useAuthStore';
 
 const StatCard = ({ label, value, icon }) => (
@@ -48,6 +48,12 @@ const ActionCard = ({ to, icon, title, description, accent }) => (
 
 const Dashboard = () => {
   const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
 
   return (
     <div className="max-w-5xl mx-auto px-6 py-10">
@@ -64,7 +70,7 @@ const Dashboard = () => {
         </div>
         <button
           id="dashboard-logout"
-          onClick={logout}
+          onClick={handleLogout}
           className="text-sm font-medium text-[var(--color-muted)] hover:text-white px-4 py-2 rounded-lg transition-colors border"
           style={{ borderColor: 'var(--color-border)' }}
         >

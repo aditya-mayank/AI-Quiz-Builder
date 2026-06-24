@@ -6,14 +6,14 @@ This document explains every architectural decision made when integrating the Go
 
 ## 1. Why Google Gemini?
 
-| Factor | Gemini 2.0 Flash | OpenAI GPT-4o-mini |
+| Factor | Gemini 2.5 Flash | OpenAI GPT-4o-mini |
 |---|---|---|
 | Speed | ~5–10s for 5 questions | ~8–15s |
 | JSON reliability | Excellent with system prompt | Good |
 | Free tier | Yes (Google AI Studio) | Limited |
-| SDK | `@google/generative-ai` | `openai` |
+| SDK | `@google/genai` | `openai` |
 
-`gemini-2.0-flash` is the ideal choice: fast enough for a live demo, cheap in production, and the `systemInstruction` parameter lets us set a persistent system prompt separate from the user turn — ideal for strict formatting instructions.
+`gemini-2.5-flash` is the ideal choice: fast enough for a live demo, cheap in production, and the `systemInstruction` config lets us set a persistent system prompt separate from the user turn — ideal for strict formatting instructions. Note: We use the modern `@google/genai` SDK rather than the deprecated legacy `@google/generative-ai` SDK.
 
 ---
 

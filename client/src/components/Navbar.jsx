@@ -15,6 +15,7 @@ const Navbar = () => {
     ? [
         { label: 'Dashboard',   to: '/dashboard' },
         { label: 'Create Quiz', to: '/host/create' },
+        { label: 'Join Game',   to: '/join' },
         { label: 'History',     to: '/history' },
         { label: 'Analytics',   to: '/analytics' },
       ]
