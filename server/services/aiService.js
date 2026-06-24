@@ -1,4 +1,4 @@
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { GoogleGenAI } = require('@google/genai');
 
 // ── Initialise client (lazy — avoids crashing at startup if key is missing) ──
 let genAI;
@@ -7,7 +7,7 @@ const getClient = () => {
     if (!process.env.GEMINI_API_KEY) {
       throw new Error('GEMINI_API_KEY is not set in environment variables.');
     }
-    genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   }
   return genAI;
 };
@@ -81,13 +81,16 @@ const validateQuestion = (q, index) => {
 // ── Core generation attempt ──────────────────────────────────────────────────
 const attemptGeneration = async (topic, difficulty, questionCount) => {
   const client = getClient();
-  const model = client.getGenerativeModel({
-    model: 'gemini-1.5-flash-latest',
-    systemInstruction: buildSystemPrompt(),
+
+  const response = await client.models.generateContent({
+    model: 'gemini-2.5-flash',
+    contents: buildUserPrompt(topic, difficulty, questionCount),
+    config: {
+      systemInstruction: buildSystemPrompt(),
+    },
   });
 
-  const result = await model.generateContent(buildUserPrompt(topic, difficulty, questionCount));
-  const rawText = result.response.text();
+  const rawText = response.text;
 
   const jsonString = extractJSON(rawText);
   const parsed = JSON.parse(jsonString);
