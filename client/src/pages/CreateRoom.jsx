@@ -1,9 +1,94 @@
+import { useSearchParams, Link } from 'react-router-dom';
+
 const CreateRoom = () => {
+  const [searchParams] = useSearchParams();
+  const quizId = searchParams.get('quizId');
+  const topic  = searchParams.get('topic');
+
   return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="text-center p-8 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)]">
-        <h2 className="text-3xl font-bold text-white mb-2">Create Room</h2>
-        <p className="text-[var(--color-muted)]">Coming soon.</p>
+    <div className="flex items-center justify-center min-h-screen px-4">
+      <div className="w-full max-w-lg text-center">
+        {/* Success indicator */}
+        <div
+          className="w-20 h-20 rounded-2xl flex items-center justify-center text-4xl mx-auto mb-6"
+          style={{ background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.3)' }}
+        >
+          🎉
+        </div>
+
+        <h1 className="text-3xl font-bold text-white mb-2">Quiz Created!</h1>
+        <p className="text-[var(--color-muted)] text-sm mb-8">
+          Your quiz has been saved to the database and is ready to use.
+        </p>
+
+        {/* Quiz summary card */}
+        {quizId && (
+          <div
+            className="rounded-xl border p-5 mb-8 text-left"
+            style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
+          >
+            <p className="text-xs text-[var(--color-muted)] uppercase tracking-wider mb-3 font-semibold">
+              Quiz Details
+            </p>
+            <div className="space-y-2">
+              {topic && (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-[var(--color-muted)]">Topic</span>
+                  <span className="text-sm font-medium text-white">{decodeURIComponent(topic)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-[var(--color-muted)]">Quiz ID</span>
+                <code
+                  className="text-xs font-mono px-2 py-0.5 rounded"
+                  style={{ background: 'rgba(255,255,255,0.07)', color: 'var(--color-primary)' }}
+                >
+                  {quizId}
+                </code>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Coming soon notice */}
+        <div
+          className="rounded-xl p-5 mb-8 border"
+          style={{
+            background: 'rgba(124,58,237,0.06)',
+            borderColor: 'rgba(124,58,237,0.25)',
+          }}
+        >
+          <p className="text-sm font-semibold text-[var(--color-primary)] mb-1">
+            🚀 Room Creation — Coming in Week 5
+          </p>
+          <p className="text-xs text-[var(--color-muted)] leading-relaxed">
+            The live multiplayer room system is being built next. Your quiz is saved and will be
+            available to host once the room engine is ready.
+          </p>
+        </div>
+
+        {/* Action buttons */}
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Link
+            to="/host/create"
+            id="create-another-quiz-btn"
+            className="px-6 py-3 rounded-xl text-white font-semibold text-sm transition-all duration-200 hover:opacity-90"
+            style={{ background: 'linear-gradient(135deg, var(--color-primary), #9333ea)' }}
+          >
+            ✨ Create Another Quiz
+          </Link>
+          <Link
+            to="/dashboard"
+            id="back-to-dashboard-btn"
+            className="px-6 py-3 rounded-xl font-semibold text-sm transition-all duration-200 border hover:text-white"
+            style={{
+              borderColor: 'var(--color-border)',
+              color: 'var(--color-muted)',
+            }}
+          >
+            Back to Dashboard
+          </Link>
+        </div>
       </div>
     </div>
   );

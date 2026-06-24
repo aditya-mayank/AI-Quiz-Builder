@@ -1,4 +1,5 @@
 const Quiz = require('../models/Quiz');
+const { generateQuestions } = require('../services/aiService');
 
 // @desc   Save a new quiz to the database
 // @route  POST /api/quizzes
@@ -64,4 +65,46 @@ const getAllQuizzes = async (req, res, next) => {
   }
 };
 
-module.exports = { createQuiz, getQuizById, getAllQuizzes };
+// @desc   Generate a quiz using AI and save it to the database
+// @route  POST /api/quizzes/generate
+// @access Private
+const generateQuiz = async (req, res, next) => {
+  try {
+    const { topic, difficulty, questionCount } = req.body;
+
+    // ── Input validation ────────────────────────────────────────────────────
+    if (!topic || typeof topic !== 'string' || topic.trim() === '') {
+      return res.status(400).json({ error: 'Please provide a quiz topic.' });
+    }
+    const validDifficulties = ['easy', 'medium', 'hard'];
+    if (!validDifficulties.includes(difficulty)) {
+      return res.status(400).json({ error: 'Difficulty must be easy, medium, or hard.' });
+    }
+    const count = parseInt(questionCount, 10);
+    if (isNaN(count) || count < 1 || count > 20) {
+      return res.status(400).json({ error: 'Question count must be between 1 and 20.' });
+    }
+
+    // ── AI Generation (with internal retry on failure) ───────────────────────
+    const questions = await generateQuestions(topic.trim(), difficulty, count);
+
+    // ── Persist to MongoDB ───────────────────────────────────────────────────
+    const quiz = await Quiz.create({
+      hostId: req.user.id,
+      topic: topic.trim(),
+      difficulty,
+      questions,
+    });
+
+    res.status(201).json({
+      success: true,
+      quizId: quiz._id,
+      questionCount: quiz.questions.length,
+      topic: quiz.topic,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { createQuiz, getQuizById, getAllQuizzes, generateQuiz };
