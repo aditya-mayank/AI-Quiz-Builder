@@ -1,10 +1,13 @@
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { createRoom } from '../services/roomService';
+import { useToast } from '../components/Toast';
+import { IconCheck, IconRocket, IconSparkles } from '../components/Icons';
 
 const CreateRoom = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const [isCreating, setIsCreating] = useState(false);
   const quizId = searchParams.get('quizId');
   const topic  = searchParams.get('topic');
@@ -17,49 +20,48 @@ const CreateRoom = () => {
       navigate(`/host/lobby/${roomCode}`);
     } catch (err) {
       console.error(err);
-      alert('Failed to start hosting. Please try again.');
+      toast.error('Failed to initialize session lobby. Please retry.', 'Hosting Error');
     } finally {
       setIsCreating(false);
     }
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen px-4">
+    <div className="flex items-center justify-center min-h-screen px-4 py-10">
       <div className="w-full max-w-lg text-center">
         {/* Success indicator */}
         <div
-          className="w-20 h-20 rounded-2xl flex items-center justify-center text-4xl mx-auto mb-6"
-          style={{ background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.3)' }}
+          className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6 text-emerald-400 bg-emerald-400/10 border border-emerald-500/20"
         >
-          🎉
+          <IconCheck size={32} />
         </div>
 
-        <h1 className="text-3xl font-bold text-white mb-2">Quiz Created!</h1>
+        <h1 className="text-3xl font-bold text-white tracking-tight mb-2">Assessment Ready</h1>
         <p className="text-[var(--color-muted)] text-sm mb-8">
-          Your quiz has been saved to the database and is ready to use.
+          Your question set has been persisted and validated in the database.
         </p>
 
         {/* Quiz summary card */}
         {quizId && (
           <div
-            className="rounded-xl border p-5 mb-8 text-left"
+            className="rounded-2xl border p-6 mb-8 text-left"
             style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
           >
             <p className="text-xs text-[var(--color-muted)] uppercase tracking-wider mb-3 font-semibold">
-              Quiz Details
+              Parameter Summary
             </p>
-            <div className="space-y-2">
+            <div className="space-y-3">
               {topic && (
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-[var(--color-muted)]">Topic</span>
-                  <span className="text-sm font-medium text-white">{decodeURIComponent(topic)}</span>
+                  <span className="text-xs sm:text-sm text-[var(--color-muted)]">Subject Area</span>
+                  <span className="text-xs sm:text-sm font-medium text-white text-right max-w-[240px] truncate">{decodeURIComponent(topic)}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-sm text-[var(--color-muted)]">Quiz ID</span>
+                <span className="text-xs sm:text-sm text-[var(--color-muted)]">Reference ID</span>
                 <code
-                  className="text-xs font-mono px-2 py-0.5 rounded"
-                  style={{ background: 'rgba(255,255,255,0.07)', color: 'var(--color-primary)' }}
+                  className="text-xs font-mono font-bold px-2.5 py-1 rounded-md"
+                  style={{ background: 'rgba(255,255,255,0.05)', color: 'var(--color-primary)' }}
                 >
                   {quizId}
                 </code>
@@ -70,18 +72,23 @@ const CreateRoom = () => {
 
         {/* Next step notice */}
         <div
-          className="rounded-xl p-5 mb-8 border"
+          className="rounded-2xl p-6 mb-8 border text-left flex items-start gap-4"
           style={{
-            background: 'rgba(124,58,237,0.06)',
-            borderColor: 'rgba(124,58,237,0.25)',
+            background: 'rgba(124,58,237,0.03)',
+            borderColor: 'rgba(124,58,237,0.2)',
           }}
         >
-          <p className="text-sm font-semibold text-[var(--color-primary)] mb-1">
-            🚀 Ready to Host
-          </p>
-          <p className="text-xs text-[var(--color-muted)] leading-relaxed">
-            Click 'Start Hosting' below to generate your 6-digit room code and open the lobby for participants to join.
-          </p>
+          <div className="p-2.5 rounded-xl bg-[var(--color-primary)]/10 text-[var(--color-primary)] shrink-0">
+            <IconRocket size={20} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-white mb-1">
+              Live Room Deployment
+            </p>
+            <p className="text-xs text-[var(--color-muted)] leading-relaxed">
+              Click 'Initialize Lobby' below to generate your unique 6-character room code and open WebSocket connections for participant intake.
+            </p>
+          </div>
         </div>
 
         {/* Action buttons */}
@@ -89,21 +96,22 @@ const CreateRoom = () => {
           <button
             onClick={handleStartHosting}
             disabled={isCreating || !quizId}
-            className="px-6 py-3 rounded-xl text-white font-semibold text-sm transition-all duration-200 hover:opacity-90 disabled:opacity-50"
-            style={{ background: 'linear-gradient(135deg, var(--color-primary), #9333ea)' }}
+            className="flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-white font-semibold text-sm transition-all duration-200 hover:opacity-95 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-40"
+            style={{ background: 'linear-gradient(135deg, var(--color-primary), #9333ea)', boxShadow: '0 4px 20px rgba(124,58,237,0.25)' }}
           >
-            {isCreating ? 'Generating Code...' : '✨ Start Hosting'}
+            <IconSparkles size={18} />
+            {isCreating ? 'Deploying...' : 'Initialize Lobby'}
           </button>
           <Link
             to="/dashboard"
             id="back-to-dashboard-btn"
-            className="px-6 py-3 rounded-xl font-semibold text-sm transition-all duration-200 border hover:text-white"
+            className="px-6 py-4 rounded-xl font-medium text-sm transition-all duration-200 border hover:bg-white/5 hover:text-white"
             style={{
               borderColor: 'var(--color-border)',
               color: 'var(--color-muted)',
             }}
           >
-            Back to Dashboard
+            Return to Dashboard
           </Link>
         </div>
       </div>

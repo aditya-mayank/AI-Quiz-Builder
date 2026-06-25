@@ -2,17 +2,18 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useAuthStore from '../store/useAuthStore';
 import { getUserAnalytics } from '../services/analyticsService';
+import { IconGamepad, IconStar, IconTarget, IconCheck, IconSparkles, IconFileText } from '../components/Icons';
 
-const StatCard = ({ label, value, icon, accent }) => (
+const StatCard = ({ label, value, Icon, accent }) => (
   <div
     className="rounded-xl p-5 border flex items-center gap-4"
     style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
   >
     <div
-      className="w-10 h-10 rounded-lg flex items-center justify-center text-xl flex-shrink-0"
-      style={{ background: accent || 'rgba(124,58,237,0.15)' }}
+      className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+      style={{ background: accent || 'rgba(124,58,237,0.15)', color: accent ? accent.replace('0.15)', '1)') : '#7c3aed' }}
     >
-      {icon}
+      <Icon size={20} />
     </div>
     <div>
       <p className="text-2xl font-bold text-white">{value}</p>
@@ -21,7 +22,7 @@ const StatCard = ({ label, value, icon, accent }) => (
   </div>
 );
 
-const ActionCard = ({ to, icon, title, description, accent }) => (
+const ActionCard = ({ to, Icon, title, description, accent }) => (
   <Link
     to={to}
     className="group rounded-xl p-6 border flex flex-col gap-3 transition-all duration-200 hover:border-opacity-60"
@@ -33,16 +34,16 @@ const ActionCard = ({ to, icon, title, description, accent }) => (
     onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--color-border)')}
   >
     <div
-      className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl"
-      style={{ background: `${accent}22` }}
+      className="w-12 h-12 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105"
+      style={{ background: `${accent}18`, color: accent }}
     >
-      {icon}
+      <Icon size={24} />
     </div>
     <div>
-      <h3 className="text-white font-semibold text-base">{title}</h3>
-      <p className="text-[var(--color-muted)] text-sm mt-1">{description}</p>
+      <h3 className="text-white font-semibold text-base tracking-tight">{title}</h3>
+      <p className="text-[var(--color-muted)] text-sm mt-1 leading-relaxed">{description}</p>
     </div>
-    <span className="text-xs font-medium mt-auto" style={{ color: accent }}>
+    <span className="text-xs font-medium mt-auto flex items-center gap-1" style={{ color: accent }}>
       Get started →
     </span>
   </Link>
@@ -61,7 +62,6 @@ const Dashboard = () => {
         setStats(res.data.data.overview);
         setRecentAttempts(res.data.data.recentAttempts || []);
       } catch (err) {
-        // If analytics fail, just show zeros
         console.error('Failed to load analytics:', err);
       }
     };
@@ -79,10 +79,10 @@ const Dashboard = () => {
       {/* Welcome Header */}
       <div className="flex items-center justify-between mb-10">
         <div>
-          <h1 className="text-3xl font-bold text-white">
-            Welcome back, <span style={{ color: 'var(--color-primary)' }}>{user?.name}</span> 👋
+          <h1 className="text-3xl font-bold text-white tracking-tight">
+            Overview, <span style={{ color: 'var(--color-primary)' }}>{user?.name}</span>
           </h1>
-          <p className="text-[var(--color-muted)] mt-1 text-sm">
+          <p className="text-[var(--color-muted)] mt-1 text-sm font-normal">
             {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
         </div>
@@ -98,34 +98,34 @@ const Dashboard = () => {
 
       {/* Stats Row — Live Data */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-10">
-        <StatCard icon="🎮" label="Quizzes Taken" value={stats?.totalAttempts || 0} accent="rgba(124,58,237,0.15)" />
-        <StatCard icon="⭐" label="Avg Score" value={stats?.avgScore || 0} accent="rgba(234,179,8,0.15)" />
-        <StatCard icon="🎯" label="Accuracy" value={`${stats?.accuracy || 0}%`} accent="rgba(34,197,94,0.15)" />
-        <StatCard icon="✅" label="Total Correct" value={stats?.totalCorrect || 0} accent="rgba(59,130,246,0.15)" />
+        <StatCard Icon={IconGamepad} label="Quizzes Taken" value={stats?.totalAttempts || 0} accent="rgba(124,58,237,0.15)" />
+        <StatCard Icon={IconStar} label="Avg Score" value={stats?.avgScore || 0} accent="rgba(234,179,8,0.15)" />
+        <StatCard Icon={IconTarget} label="Accuracy" value={`${stats?.accuracy || 0}%`} accent="rgba(34,197,94,0.15)" />
+        <StatCard Icon={IconCheck} label="Total Correct" value={stats?.totalCorrect || 0} accent="rgba(59,130,246,0.15)" />
       </div>
 
       {/* Quick Actions */}
-      <h2 className="text-lg font-semibold text-white mb-4">Quick Actions</h2>
+      <h2 className="text-lg font-semibold text-white tracking-tight mb-4">Quick Actions</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
         <ActionCard
           to="/host/create"
-          icon="✨"
-          title="Create a Quiz"
-          description="Use AI to generate a quiz from any topic in seconds."
-          accent="var(--color-primary)"
+          Icon={IconSparkles}
+          title="Create Assessment"
+          description="Synthesize structured question sets on any topic using AI."
+          accent="#7c3aed"
         />
         <ActionCard
           to="/join"
-          icon="🎮"
-          title="Join a Game"
-          description="Enter a room code to join a live multiplayer quiz."
-          accent="var(--color-accent)"
+          Icon={IconGamepad}
+          title="Join Session"
+          description="Connect to an active synchronized multiplayer room."
+          accent="#06b6d4"
         />
       </div>
 
       {/* Recent Attempts */}
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-white">Recent Attempts</h2>
+        <h2 className="text-lg font-semibold text-white tracking-tight">Recent Sessions</h2>
         {recentAttempts.length > 0 && (
           <Link to="/history" className="text-sm text-[var(--color-primary)] hover:underline">
             View All →
@@ -135,13 +135,15 @@ const Dashboard = () => {
       
       {recentAttempts.length === 0 ? (
         <div
-          className="rounded-xl border p-8 text-center"
+          className="rounded-xl border p-10 text-center flex flex-col items-center justify-center"
           style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
         >
-          <p className="text-4xl mb-3">📋</p>
-          <p className="text-white font-medium">No attempts yet</p>
-          <p className="text-[var(--color-muted)] text-sm mt-1">
-            Create or join a quiz to see your results here.
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 text-[var(--color-muted)] bg-white/5">
+            <IconFileText size={24} />
+          </div>
+          <p className="text-white font-medium">No activity recorded</p>
+          <p className="text-[var(--color-muted)] text-sm mt-1 max-w-xs mx-auto">
+            Create or join an assessment room to populate your session history.
           </p>
         </div>
       ) : (
@@ -157,19 +159,18 @@ const Dashboard = () => {
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <div 
-                    className={`w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${acc >= 70 ? 'text-green-400' : acc >= 40 ? 'text-yellow-400' : 'text-red-400'}`}
-                    style={{ background: acc >= 70 ? 'rgba(34,197,94,0.12)' : acc >= 40 ? 'rgba(234,179,8,0.12)' : 'rgba(239,68,68,0.12)' }}
+                    className={`w-10 h-10 rounded-lg flex items-center justify-center text-xs font-mono font-bold shrink-0 ${acc >= 70 ? 'text-emerald-400 bg-emerald-400/10 border border-emerald-500/20' : acc >= 40 ? 'text-amber-400 bg-amber-400/10 border border-amber-500/20' : 'text-rose-400 bg-rose-400/10 border border-rose-500/20'}`}
                   >
                     {acc}%
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-white font-medium text-sm truncate">{a.quizTopic}</h3>
-                    <p className="text-xs text-[var(--color-muted)]">
+                    <p className="text-xs text-[var(--color-muted)] mt-0.5">
                       {a.correctCount}/{a.totalQuestions} correct · {new Date(a.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                     </p>
                   </div>
                 </div>
-                <span className="text-[var(--color-primary)] font-bold shrink-0 ml-4">{a.score} pts</span>
+                <span className="text-[var(--color-primary)] font-mono font-bold text-sm shrink-0 ml-4">{a.score} pts</span>
               </Link>
             );
           })}

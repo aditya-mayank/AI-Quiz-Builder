@@ -2,85 +2,65 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { generateQuiz } from '../services/quizService';
 import { useToast } from '../components/Toast';
+import { IconSearch, IconBrain, IconShieldCheck, IconSparkles, IconLightbulb } from '../components/Icons';
 
 // ── Loading step messages cycling during generation ─────────────────────────
 const LOADING_STEPS = [
-  { icon: '🔍', text: 'Analyzing topic...' },
-  { icon: '🧠', text: 'AI is crafting your questions...' },
-  { icon: '✅', text: 'Validating & saving quiz...' },
+  { Icon: IconSearch,      text: 'Analyzing topic space...' },
+  { Icon: IconBrain,       text: 'Synthesizing assessment items...' },
+  { Icon: IconShieldCheck, text: 'Validating difficulty balance...' },
 ];
 
 const DIFFICULTIES = [
-  { value: 'easy',   label: 'Easy',   color: '#22c55e', desc: 'Great for beginners'   },
-  { value: 'medium', label: 'Medium', color: '#f59e0b', desc: 'Balanced challenge'    },
-  { value: 'hard',   label: 'Hard',   color: '#ef4444', desc: 'For the experts'       },
+  { value: 'easy',   label: 'Easy',   color: '#22c55e', desc: 'Standard foundational concepts' },
+  { value: 'medium', label: 'Medium', color: '#f59e0b', desc: 'Balanced multi-step reasoning'  },
+  { value: 'hard',   label: 'Hard',   color: '#ef4444', desc: 'Advanced edge cases & depth'    },
 ];
 
 // ── Skeleton loader shown while generating ───────────────────────────────────
-const GeneratingSkeleton = ({ step }) => (
-  <div className="flex flex-col items-center gap-8 py-8">
-    {/* Animated orb */}
-    <div className="relative">
-      <div
-        className="w-24 h-24 rounded-full animate-pulse"
-        style={{
-          background: 'radial-gradient(circle, rgba(124,58,237,0.6) 0%, rgba(124,58,237,0.1) 70%)',
-          boxShadow: '0 0 40px rgba(124,58,237,0.4)',
-        }}
-      />
-      <div
-        className="absolute inset-0 w-24 h-24 rounded-full border-4 border-t-transparent animate-spin"
-        style={{ borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }}
-      />
-      <span className="absolute inset-0 flex items-center justify-center text-3xl">✨</span>
-    </div>
-
-    {/* Step text */}
-    <div className="text-center">
-      <p className="text-white font-semibold text-lg mb-1">
-        {LOADING_STEPS[step]?.icon} {LOADING_STEPS[step]?.text}
-      </p>
-      <p className="text-[var(--color-muted)] text-sm">This usually takes 5–15 seconds</p>
-    </div>
-
-    {/* Step dots */}
-    <div className="flex gap-2">
-      {LOADING_STEPS.map((s, i) => (
+const GeneratingSkeleton = ({ step }) => {
+  const ActiveIcon = LOADING_STEPS[step]?.Icon || IconSparkles;
+  return (
+    <div className="flex flex-col items-center gap-8 py-10">
+      {/* Animated orb */}
+      <div className="relative flex items-center justify-center">
         <div
-          key={i}
-          className="rounded-full transition-all duration-500"
+          className="w-24 h-24 rounded-full animate-pulse"
           style={{
-            width: i === step ? '24px' : '8px',
-            height: '8px',
-            background: i <= step ? 'var(--color-primary)' : 'rgba(255,255,255,0.15)',
+            background: 'radial-gradient(circle, rgba(124,58,237,0.5) 0%, rgba(124,58,237,0.05) 70%)',
+            boxShadow: '0 0 40px rgba(124,58,237,0.3)',
           }}
         />
-      ))}
-    </div>
-
-    {/* Skeleton question cards */}
-    <div className="w-full space-y-3">
-      {[1, 2, 3].map((i) => (
         <div
-          key={i}
-          className="rounded-xl p-4 border animate-pulse"
-          style={{
-            background: 'rgba(255,255,255,0.03)',
-            borderColor: 'var(--color-border)',
-            opacity: 1 - i * 0.2,
-          }}
-        >
-          <div className="h-3 rounded-full mb-3" style={{ background: 'rgba(255,255,255,0.1)', width: `${85 - i * 10}%` }} />
-          <div className="grid grid-cols-2 gap-2">
-            {[1, 2, 3, 4].map((j) => (
-              <div key={j} className="h-2.5 rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }} />
-            ))}
-          </div>
+          className="absolute inset-0 w-24 h-24 rounded-full border-2 border-t-transparent animate-spin"
+          style={{ borderColor: 'var(--color-primary)', borderTopColor: 'transparent' }}
+        />
+        <div className="absolute text-[var(--color-primary)]">
+          <ActiveIcon size={32} />
         </div>
-      ))}
+      </div>
+
+      {/* Step text */}
+      <div className="text-center">
+        <p className="text-white font-semibold text-base tracking-tight mb-1 flex items-center justify-center gap-2">
+          <ActiveIcon size={18} className="text-[var(--color-primary)]" />
+          {LOADING_STEPS[step]?.text}
+        </p>
+        <p className="text-[var(--color-muted)] text-xs">Automated synthesis in progress...</p>
+      </div>
+
+      {/* Step dots */}
+      <div className="flex gap-2">
+        {LOADING_STEPS.map((_, i) => (
+          <div
+            key={i}
+            className={`h-1.5 rounded-full transition-all duration-300 ${i === step ? 'w-8 bg-[var(--color-primary)]' : 'w-1.5 bg-white/20'}`}
+          />
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // ── Main component ────────────────────────────────────────────────────────────
 const CreateQuiz = () => {
@@ -97,17 +77,21 @@ const CreateQuiz = () => {
 
   // Advance the loading step message every 4 seconds
   useEffect(() => {
-    if (!isGenerating) return;
-    setLoadingStep(0);
-    const timer1 = setTimeout(() => setLoadingStep(1), 4000);
-    const timer2 = setTimeout(() => setLoadingStep(2), 9000);
-    return () => { clearTimeout(timer1); clearTimeout(timer2); };
+    let interval;
+    if (isGenerating) {
+      interval = setInterval(() => {
+        setLoadingStep((s) => (s + 1) % LOADING_STEPS.length);
+      }, 4000);
+    } else {
+      setLoadingStep(0);
+    }
+    return () => clearInterval(interval);
   }, [isGenerating]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.topic.trim()) {
-      toast.error('Please enter a quiz topic before generating.', 'Missing Topic');
+      toast.error('Please enter a topic before generating.', 'Missing Parameters');
       return;
     }
     setIsGenerating(true);
@@ -120,8 +104,8 @@ const CreateQuiz = () => {
       });
       navigate(`/room/create?quizId=${res.data.quizId}&topic=${encodeURIComponent(res.data.topic)}`);
     } catch (err) {
-      const message = err.response?.data?.error || 'AI generation failed. Please try again.';
-      toast.error(message, 'Generation Failed');
+      const message = err.response?.data?.error || 'Generation failed. Please retry.';
+      toast.error(message, 'Synthesis Error');
       setIsGenerating(false);
     }
   };
@@ -134,22 +118,24 @@ const CreateQuiz = () => {
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-xl"
-              style={{ background: 'rgba(124,58,237,0.2)' }}
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-[var(--color-primary)] bg-[var(--color-primary)]/10 border border-[var(--color-primary)]/20"
             >
-              ✨
+              <IconSparkles size={20} />
             </div>
-            <h1 className="text-2xl font-bold text-white">Create a Quiz</h1>
+            <h1 className="text-2xl font-bold text-white tracking-tight">Generate Question Set</h1>
           </div>
-          <p className="text-[var(--color-muted)] text-sm pl-[52px]">
-            Describe your topic and let AI generate perfectly structured questions.
+          <p className="text-[var(--color-muted)] text-xs sm:text-sm pl-[52px]">
+            Define your topic parameters to automatically construct structured assessments.
           </p>
         </div>
 
-        {/* Card */}
+        {/* Card Container */}
         <div
-          className="rounded-2xl border p-8"
-          style={{ background: 'var(--color-surface)', borderColor: 'var(--color-border)' }}
+          className="rounded-2xl border p-6 sm:p-8 relative overflow-hidden transition-all duration-300"
+          style={{
+            background: 'var(--color-surface)',
+            borderColor: 'var(--color-border)',
+          }}
         >
           {isGenerating ? (
             <GeneratingSkeleton step={loadingStep} />
@@ -158,54 +144,51 @@ const CreateQuiz = () => {
 
               {/* ── Topic Input ─────────────────────────────────────────── */}
               <div className="flex flex-col gap-2">
-                <label htmlFor="quiz-topic" className="text-sm font-semibold text-white">
-                  Quiz Topic
+                <label htmlFor="quiz-topic" className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                  Topic Specification <span className="text-rose-400">*</span>
                 </label>
-                <p className="text-xs text-[var(--color-muted)] -mt-1">
-                  Be specific for better results. e.g. "React Hooks in functional components"
-                </p>
                 <textarea
                   id="quiz-topic"
                   rows={3}
+                  placeholder="e.g. Asynchronous event loops in Node.js, distributed consensus algorithms, or cellular respiration"
                   value={form.topic}
-                  onChange={(e) => setForm((p) => ({ ...p, topic: e.target.value }))}
-                  placeholder="e.g. Data Structures and Algorithms, The French Revolution, Organic Chemistry..."
-                  className="w-full px-4 py-3 rounded-xl text-white text-sm outline-none resize-none transition-all duration-200 leading-relaxed"
-                  style={{
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1.5px solid var(--color-border)',
-                  }}
-                  onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
-                  onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')}
+                  onChange={(e) => setForm({ ...form, topic: e.target.value })}
+                  disabled={isGenerating}
+                  className="w-full px-4 py-3 rounded-xl bg-black/20 border border-[var(--color-border)] text-white placeholder-[var(--color-muted)] text-sm focus:outline-none focus:border-[var(--color-primary)] transition-colors resize-none"
                 />
+                <span className="text-[11px] text-[var(--color-muted)]">
+                  Granular prompts produce higher quality question sets.
+                </span>
               </div>
 
-              {/* ── Difficulty ──────────────────────────────────────────── */}
-              <div className="flex flex-col gap-3">
-                <label className="text-sm font-semibold text-white">Difficulty</label>
+              {/* ── Difficulty Selection ─────────────────────────────────── */}
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                  Difficulty Tier
+                </label>
                 <div className="grid grid-cols-3 gap-3">
                   {DIFFICULTIES.map((d) => {
-                    const isSelected = form.difficulty === d.value;
+                    const selected = form.difficulty === d.value;
                     return (
                       <button
-                        key={d.value}
                         type="button"
-                        id={`difficulty-${d.value}`}
-                        onClick={() => setForm((p) => ({ ...p, difficulty: d.value }))}
-                        className="rounded-xl py-3 px-2 flex flex-col items-center gap-1 transition-all duration-200 border"
+                        key={d.value}
+                        onClick={() => setForm({ ...form, difficulty: d.value })}
+                        disabled={isGenerating}
+                        className={`p-3.5 rounded-xl border text-left transition-all duration-200 flex flex-col gap-1 ${
+                          selected
+                            ? 'border-opacity-100 bg-white/5 shadow-lg'
+                            : 'border-[var(--color-border)] hover:border-opacity-60 opacity-60 hover:opacity-100'
+                        }`}
                         style={{
-                          background: isSelected ? `${d.color}18` : 'rgba(255,255,255,0.03)',
-                          borderColor: isSelected ? d.color : 'var(--color-border)',
-                          boxShadow:   isSelected ? `0 0 12px ${d.color}30` : 'none',
+                          borderColor: selected ? d.color : 'var(--color-border)',
+                          boxShadow: selected ? `0 0 16px ${d.color}22` : 'none',
                         }}
                       >
-                        <span
-                          className="text-sm font-bold"
-                          style={{ color: isSelected ? d.color : 'var(--color-muted)' }}
-                        >
+                        <span className="text-xs font-bold capitalize" style={{ color: selected ? d.color : 'white' }}>
                           {d.label}
                         </span>
-                        <span className="text-[10px]" style={{ color: isSelected ? d.color : 'rgba(255,255,255,0.3)' }}>
+                        <span className="text-[10px] text-[var(--color-muted)] hidden sm:block leading-tight">
                           {d.desc}
                         </span>
                       </button>
@@ -214,61 +197,49 @@ const CreateQuiz = () => {
                 </div>
               </div>
 
-              {/* ── Question Count Slider ───────────────────────────────── */}
+              {/* ── Question Count Slider ─────────────────────────────────── */}
               <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="question-count" className="text-sm font-semibold text-white">
-                    Number of Questions
+                <div className="flex justify-between items-center">
+                  <label htmlFor="question-count" className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                    Item Count
                   </label>
                   <span
-                    className="text-lg font-bold tabular-nums"
-                    style={{ color: 'var(--color-primary)' }}
+                    className="px-2.5 py-0.5 rounded-md text-xs font-mono font-bold"
+                    style={{ background: 'rgba(124,58,237,0.15)', color: 'var(--color-primary)' }}
                   >
-                    {form.questionCount}
+                    {form.questionCount} Items
                   </span>
                 </div>
-
-                {/* Custom slider */}
-                <div className="relative">
-                  <input
-                    id="question-count"
-                    type="range"
-                    min={1}
-                    max={20}
-                    value={form.questionCount}
-                    onChange={(e) => setForm((p) => ({ ...p, questionCount: Number(e.target.value) }))}
-                    className="w-full h-2 rounded-full appearance-none cursor-pointer"
-                    style={{
-                      background: `linear-gradient(to right, var(--color-primary) 0%, var(--color-primary) ${(form.questionCount - 1) / 19 * 100}%, rgba(255,255,255,0.1) ${(form.questionCount - 1) / 19 * 100}%, rgba(255,255,255,0.1) 100%)`,
-                    }}
-                  />
+                <input
+                  id="question-count"
+                  type="range"
+                  min="3"
+                  max="10"
+                  value={form.questionCount}
+                  onChange={(e) => setForm({ ...form, questionCount: Number(e.target.value) })}
+                  disabled={isGenerating}
+                  className="w-full accent-[var(--color-primary)] cursor-pointer h-1.5 bg-white/10 rounded-lg"
+                />
+                <div className="flex justify-between text-[10px] font-mono text-[var(--color-muted)]">
+                  <span>3</span>
+                  <span>5</span>
+                  <span>10</span>
                 </div>
-                <div className="flex justify-between text-xs text-[var(--color-muted)]">
-                  <span>1 question</span>
-                  <span>20 questions</span>
-                </div>
-
-                {/* Estimated time */}
-                <p className="text-xs text-[var(--color-muted)] text-center">
-                  Estimated generation time:{' '}
-                  <span className="text-white font-medium">
-                    {form.questionCount <= 5 ? '5–10s' : form.questionCount <= 10 ? '10–20s' : '20–30s'}
-                  </span>
-                </p>
               </div>
 
-              {/* ── Generate Button ─────────────────────────────────────── */}
+              {/* ── Submit Button ─────────────────────────────────────────── */}
               <button
-                id="generate-quiz-btn"
                 type="submit"
-                className="w-full py-4 rounded-xl text-white font-bold text-base transition-all duration-200 hover:opacity-90 active:scale-[0.98] flex items-center justify-center gap-2"
+                id="generate-quiz-btn"
+                disabled={isGenerating || !form.topic.trim()}
+                className="w-full py-4 rounded-xl text-white font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-40 hover:opacity-95 hover:scale-[1.01] active:scale-[0.99]"
                 style={{
                   background: 'linear-gradient(135deg, var(--color-primary), #9333ea)',
-                  boxShadow: '0 4px 24px rgba(124,58,237,0.35)',
+                  boxShadow: '0 4px 24px rgba(124,58,237,0.25)',
                 }}
               >
-                <span>✨</span>
-                Generate Quiz
+                <IconSparkles size={18} />
+                Generate Question Set
               </button>
             </form>
           )}
@@ -278,19 +249,19 @@ const CreateQuiz = () => {
         {!isGenerating && (
           <div
             className="mt-6 rounded-xl p-5 border"
-            style={{ background: 'rgba(124,58,237,0.06)', borderColor: 'rgba(124,58,237,0.2)' }}
+            style={{ background: 'rgba(124,58,237,0.03)', borderColor: 'rgba(124,58,237,0.15)' }}
           >
-            <p className="text-xs font-semibold text-[var(--color-primary)] mb-3 uppercase tracking-wider">
-              💡 Tips for great quizzes
+            <p className="text-[11px] font-semibold text-[var(--color-primary)] mb-2.5 uppercase tracking-wider flex items-center gap-1.5">
+              <IconLightbulb size={14} /> Prompt Engineering Guidelines
             </p>
             <ul className="space-y-1.5">
               {[
-                'Be specific: "React useState and useEffect hooks" beats "React"',
-                'More questions = more variety in the quiz game',
-                'Hard difficulty produces deeper, nuanced questions',
+                'Specify precise technologies or frameworks rather than generic domains.',
+                'Higher item counts increase assessment breadth across subtopics.',
+                'Hard difficulty enforces multi-step analysis and boundary conditions.',
               ].map((tip, i) => (
                 <li key={i} className="flex items-start gap-2 text-xs text-[var(--color-muted)]">
-                  <span style={{ color: 'var(--color-primary)' }}>→</span>
+                  <span className="text-[var(--color-primary)] opacity-75">•</span>
                   {tip}
                 </li>
               ))}
