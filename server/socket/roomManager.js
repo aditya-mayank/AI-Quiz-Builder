@@ -61,6 +61,7 @@ const removeRoomState = (roomCode) => {
   if (room) {
     if (room.timerId) clearInterval(room.timerId);
     if (room.autoAdvanceTimerId) clearTimeout(room.autoAdvanceTimerId);
+    if (room.hostTimeoutId) clearTimeout(room.hostTimeoutId);
   }
   activeRooms.delete(roomCode);
 };

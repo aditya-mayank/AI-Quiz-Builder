@@ -27,7 +27,26 @@ module.exports = (io) => {
           if (!roomState) {
             roomState = createRoomState(roomCode, socket.id, quiz.questions, quiz.difficulty, dbRoom._id, quiz._id);
           } else {
+            const isReconnect = roomState.hostSocketId === null;
             roomState.hostSocketId = socket.id;
+
+            if (isReconnect) {
+              // Clear the 60-second termination timeout
+              if (roomState.hostTimeoutId) {
+                clearTimeout(roomState.hostTimeoutId);
+                roomState.hostTimeoutId = null;
+              }
+              // Notify all players the host is back
+              io.to(roomCode).emit('host_reconnected');
+              console.log(`Host reconnected to room ${roomCode} — resuming game`);
+
+              // Resume the question timer if the game was active when host left
+              // Use setTimeout to defer until after the current JS tick so that
+              // sendQuestion (defined later in the same scope) is already initialized.
+              if (roomState.status === 'active' || roomState.status === 'reviewing') {
+                setTimeout(() => sendQuestion(roomCode, roomState), 0);
+              }
+            }
           }
           socket.join(roomCode);
           socket.emit('room_joined', { isHost: true, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
@@ -135,7 +154,31 @@ module.exports = (io) => {
       
       for (const [roomCode, roomState] of activeRooms.entries()) {
         if (roomState.hostSocketId === socket.id) {
-          console.log(`Host left room ${roomCode}`);
+          console.log(`Host left room ${roomCode} — pausing game`);
+
+          // Pause the active question timer so no time_up fires while host is gone
+          if (roomState.timerId) {
+            clearInterval(roomState.timerId);
+            roomState.timerId = null;
+          }
+          if (roomState.autoAdvanceTimerId) {
+            clearTimeout(roomState.autoAdvanceTimerId);
+            roomState.autoAdvanceTimerId = null;
+          }
+
+          // Notify all players the game is paused
+          io.to(roomCode).emit('host_disconnected');
+
+          // Start a 60-second countdown. If host doesn't return, end the game gracefully.
+          roomState.hostTimeoutId = setTimeout(async () => {
+            console.log(`Host never returned to ${roomCode} — ending game.`);
+            io.to(roomCode).emit('error', { message: 'The host did not return. The game has ended.' });
+            removeRoomState(roomCode);
+          }, 60 * 1000);
+
+          // Mark the host as disconnected so we know on reconnect
+          roomState.hostSocketId = null;
+
         } else if (roomState.players.has(socket.id)) {
           roomState.players.delete(socket.id);
           io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });

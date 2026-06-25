@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { generateQuiz } from '../services/quizService';
+import { useToast } from '../components/Toast';
 
 // ── Loading step messages cycling during generation ─────────────────────────
 const LOADING_STEPS = [
@@ -84,6 +85,7 @@ const GeneratingSkeleton = ({ step }) => (
 // ── Main component ────────────────────────────────────────────────────────────
 const CreateQuiz = () => {
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [form, setForm] = useState({
     topic: '',
@@ -92,7 +94,6 @@ const CreateQuiz = () => {
   });
   const [isGenerating, setIsGenerating]   = useState(false);
   const [loadingStep, setLoadingStep]     = useState(0);
-  const [error, setError]                 = useState('');
 
   // Advance the loading step message every 4 seconds
   useEffect(() => {
@@ -106,10 +107,9 @@ const CreateQuiz = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.topic.trim()) {
-      setError('Please enter a quiz topic.');
+      toast.error('Please enter a quiz topic before generating.', 'Missing Topic');
       return;
     }
-    setError('');
     setIsGenerating(true);
 
     try {
@@ -118,10 +118,10 @@ const CreateQuiz = () => {
         difficulty:    form.difficulty,
         questionCount: form.questionCount,
       });
-      // Redirect to the Room Creation screen, passing the quizId in the URL
       navigate(`/room/create?quizId=${res.data.quizId}&topic=${encodeURIComponent(res.data.topic)}`);
     } catch (err) {
-      setError(err.response?.data?.error || 'Generation failed. Please try again.');
+      const message = err.response?.data?.error || 'AI generation failed. Please try again.';
+      toast.error(message, 'Generation Failed');
       setIsGenerating(false);
     }
   };
@@ -155,16 +155,6 @@ const CreateQuiz = () => {
             <GeneratingSkeleton step={loadingStep} />
           ) : (
             <form onSubmit={handleSubmit} id="create-quiz-form" className="flex flex-col gap-7">
-
-              {/* Error banner */}
-              {error && (
-                <div
-                  className="px-4 py-3 rounded-lg text-sm text-red-300 border border-red-500/30"
-                  style={{ background: 'rgba(239,68,68,0.1)' }}
-                >
-                  {error}
-                </div>
-              )}
 
               {/* ── Topic Input ─────────────────────────────────────────── */}
               <div className="flex flex-col gap-2">

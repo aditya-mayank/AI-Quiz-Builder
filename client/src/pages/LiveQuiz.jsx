@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import useAuthStore from '../store/useAuthStore';
 import { useSocket } from '../hooks/useSocket';
+import { useToast } from '../components/Toast';
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 const OPTION_COLORS = [
@@ -30,7 +31,9 @@ const LiveQuiz = () => {
   const [autoAdvanceIn, setAutoAdvanceIn] = useState(0);
   const [myScore, setMyScore] = useState(0);
   const [myAttemptId, setMyAttemptId] = useState(null);
+  const [hostDisconnected, setHostDisconnected] = useState(false);
   const autoAdvanceRef = useRef(null);
+  const toast = useToast();
 
   useEffect(() => {
     socket.connect();
@@ -104,9 +107,21 @@ const LiveQuiz = () => {
 
     const handleError = (err) => {
       if (err.message.includes('already finished')) {
-        alert(err.message);
+        toast.error(err.message, 'Game Ended');
         navigate('/dashboard');
+      } else {
+        toast.error(err.message, 'Connection Error');
       }
+    };
+
+    const handleHostDisconnected = () => {
+      setHostDisconnected(true);
+      toast.warning('The host disconnected. Game is paused.', 'Host Disconnected');
+    };
+
+    const handleHostReconnected = () => {
+      setHostDisconnected(false);
+      toast.success('The host reconnected! Resuming the game.', 'Host Reconnected');
     };
 
     socket.on('room_state_update', handleStateUpdate);
@@ -115,6 +130,8 @@ const LiveQuiz = () => {
     socket.on('quiz_finished', handleQuizFinished);
     socket.on('answer_accepted', handleAnswerAccepted);
     socket.on('error', handleError);
+    socket.on('host_disconnected', handleHostDisconnected);
+    socket.on('host_reconnected', handleHostReconnected);
 
     // Local countdown timer (mirrors server countdown visually)
     const timerInterval = setInterval(() => {
@@ -128,6 +145,8 @@ const LiveQuiz = () => {
       socket.off('quiz_finished', handleQuizFinished);
       socket.off('answer_accepted', handleAnswerAccepted);
       socket.off('error', handleError);
+      socket.off('host_disconnected', handleHostDisconnected);
+      socket.off('host_reconnected', handleHostReconnected);
       clearInterval(timerInterval);
       if (autoAdvanceRef.current) clearInterval(autoAdvanceRef.current);
     };
@@ -258,7 +277,26 @@ const LiveQuiz = () => {
 
   // ── ACTIVE GAME SCREEN (Playing + Time Up) ──────────────────────────
   return (
-    <div className="flex flex-col min-h-screen px-4 py-6 max-w-6xl mx-auto">
+    <div className="flex flex-col min-h-screen px-4 py-6 max-w-6xl mx-auto relative">
+
+      {/* Host Disconnected Overlay */}
+      {hostDisconnected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)' }}>
+          <div className="text-center max-w-sm px-6">
+            <div className="text-5xl mb-4">📡</div>
+            <h2 className="text-2xl font-bold text-white mb-2">Game Paused</h2>
+            <p className="text-[var(--color-muted)] text-sm">
+              The host has disconnected. Waiting for them to reconnect...
+            </p>
+            <div className="mt-6 flex justify-center gap-1">
+              {[0,1,2].map(i => (
+                <div key={i} className="w-2 h-2 rounded-full bg-yellow-400"
+                  style={{ animation: `pulse 1.4s ease-in-out ${i * 0.2}s infinite` }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Top Bar */}
       <div className="flex justify-between items-center mb-6">
