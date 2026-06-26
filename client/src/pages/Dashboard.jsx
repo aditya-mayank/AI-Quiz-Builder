@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useAuthStore from '../store/useAuthStore';
 import { getUserAnalytics } from '../services/analyticsService';
+import { getPublicRooms } from '../services/roomService';
 import { IconGamepad, IconStar, IconTarget, IconCheck, IconSparkles, IconFileText } from '../components/Icons';
 
 const StatCard = ({ label, value, Icon, accent }) => (
@@ -54,6 +55,7 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [recentAttempts, setRecentAttempts] = useState([]);
+  const [myActiveRooms, setMyActiveRooms] = useState([]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -64,9 +66,16 @@ const Dashboard = () => {
       } catch (err) {
         console.error('Failed to load analytics:', err);
       }
+      try {
+        const roomsRes = await getPublicRooms();
+        const activeHosted = (roomsRes.data.data || []).filter(r => 
+          r.hostId && ((r.hostId._id || r.hostId).toString() === (user?._id || user?.id)?.toString() || r.hostId.username === user?.username)
+        );
+        setMyActiveRooms(activeHosted);
+      } catch (e) {}
     };
     fetchData();
-  }, []);
+  }, [user]);
 
   const handleLogout = async () => {
     await logout();
@@ -103,6 +112,34 @@ const Dashboard = () => {
         <StatCard Icon={IconTarget} label="Accuracy" value={`${stats?.accuracy || 0}%`} accent="rgba(34,197,94,0.15)" />
         <StatCard Icon={IconCheck} label="Total Correct" value={stats?.totalCorrect || 0} accent="rgba(59,130,246,0.15)" />
       </div>
+
+      {myActiveRooms.length > 0 && (
+        <div className="mb-10">
+          <h2 className="text-lg font-semibold text-purple-300 tracking-tight mb-3 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
+            Active Hosted Arenas ({myActiveRooms.length})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {myActiveRooms.map(r => (
+              <div key={r.roomCode} className="p-5 rounded-xl border bg-purple-900/10 border-purple-500/30 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    PIN: {r.roomCode}
+                  </span>
+                  <h3 className="text-white font-bold text-sm mt-2 truncate">{r.topic || 'Assessment Session'}</h3>
+                  <p className="text-xs text-[var(--color-muted)] mt-0.5">{r.players?.length || 0} combatants registered</p>
+                </div>
+                <Link
+                  to={`/host/lobby/${r.roomCode}`}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 transition-all shadow shrink-0 text-center"
+                >
+                  Manage Lobby →
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Quick Actions */}
       <h2 className="text-lg font-semibold text-white tracking-tight mb-4">Quick Actions</h2>

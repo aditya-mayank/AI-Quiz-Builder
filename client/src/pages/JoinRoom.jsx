@@ -4,9 +4,11 @@ import { getRoom, getPublicRooms, registerForRoom, unregisterFromRoom } from '..
 import useAuthStore from '../store/useAuthStore';
 import { useToast } from '../components/Toast';
 import { IconGamepad, IconSearch, IconClock, IconUsers, IconSparkles } from '../components/Icons';
+import { useSocket } from '../hooks/useSocket';
 
 const JoinRoom = () => {
   const { user } = useAuthStore();
+  const socket = useSocket();
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [publicRooms, setPublicRooms] = useState([]);
@@ -81,6 +83,16 @@ const JoinRoom = () => {
       fetchFeed();
     } catch (err) {
       toast.error('Failed to cancel registration.', 'Action Error');
+    }
+  };
+
+  const handleActionCancelQuiz = (e, rCode) => {
+    e.stopPropagation();
+    if (window.confirm('Are you sure you want to cancel this scheduled assessment? All waiting participants will be disconnected.')) {
+      socket.connect();
+      socket.emit('cancel_quiz', { roomCode: rCode });
+      toast.success('Scheduled assessment canceled.', 'Quiz Canceled');
+      setPublicRooms(prev => prev.filter(r => r.roomCode !== rCode));
     }
   };
 
@@ -189,6 +201,10 @@ const JoinRoom = () => {
               const startBadge = formatStartTime(room.scheduledStartTime);
               const isStartingSoon = startBadge.includes('Starts in') || startBadge === 'Launching...';
               const isRegistered = room.players?.some(p => (p._id || p) === user?._id || p.username === user?.username);
+              const isMyHostedRoom = user && (
+                (room.hostId?._id || room.hostId)?.toString() === (user._id || user.id)?.toString() ||
+                room.hostId?.username === user.username
+              );
               
               return (
                 <div
@@ -198,9 +214,15 @@ const JoinRoom = () => {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white/5 text-[var(--color-primary)] border border-white/5">
-                        PIN: {room.roomCode}
-                      </span>
+                      {isMyHostedRoom ? (
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 tracking-wider uppercase">
+                          MY HOSTED ARENA
+                        </span>
+                      ) : (
+                        <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-white/5 text-[var(--color-primary)] border border-white/5">
+                          PIN: {room.roomCode}
+                        </span>
+                      )}
                       <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
                         isStartingSoon ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'bg-emerald-500/10 text-emerald-400'
                       }`}>
@@ -223,7 +245,22 @@ const JoinRoom = () => {
                       </span>
                     </div>
                     <div className="flex gap-2">
-                      {isRegistered ? (
+                      {isMyHostedRoom ? (
+                        <>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); navigate(`/host/lobby/${room.roomCode}`); }}
+                            className="flex-1 py-2 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-500 transition-all text-center shadow"
+                          >
+                            Host Lobby
+                          </button>
+                          <button
+                            onClick={(e) => handleActionCancelQuiz(e, room.roomCode)}
+                            className="py-2 px-3 rounded-xl text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 transition-all"
+                          >
+                            Cancel Quiz
+                          </button>
+                        </>
+                      ) : isRegistered ? (
                         <>
                           <button
                             onClick={(e) => handleJoin(e, room.roomCode)}

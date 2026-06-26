@@ -54,9 +54,26 @@ const LiveQuiz = () => {
       socket.emit('join_room', { roomCode, user, isHost: false });
     }
 
-    const handleJoined = ({ scheduledStartTime, players: initPlayers }) => {
-      if (scheduledStartTime) setScheduledTime(scheduledStartTime);
-      if (initPlayers) setPlayers(initPlayers);
+    const handleJoined = (data) => {
+      if (data.scheduledStartTime) setScheduledTime(data.scheduledStartTime);
+      if (data.players) setPlayers(data.players);
+      if (data.status === 'active' && data.currentQuestion) {
+        setQuestionDifficulty(data.currentQuestion.difficulty || 'medium');
+        setGameState('playing');
+        gameStateRef.current = 'playing';
+        setLaunchPromptOpen(false);
+        setCurrentQuestion(data.currentQuestion);
+        setTimeRemaining(data.currentQuestion.timeRemaining);
+        setTimeLimit(data.currentQuestion.timeLimit || 15);
+      } else if (data.status === 'reviewing' && data.currentQuestion) {
+        setQuestionDifficulty(data.currentQuestion.difficulty || 'medium');
+        setGameState('time_up');
+        gameStateRef.current = 'time_up';
+        setLaunchPromptOpen(false);
+        setCurrentQuestion(data.currentQuestion);
+        setCorrectAnswer(data.currentQuestion.correctAnswer);
+        setExplanation(data.currentQuestion.explanation || '');
+      }
     };
 
     const handleStateUpdate = (state) => {

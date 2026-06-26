@@ -15,7 +15,7 @@ const CreateRoom = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const [isCreating, setIsCreating] = useState(false);
-  const [scheduledTime, setScheduledTime] = useState(getLocalISOString(5));
+  const [scheduledTime, setScheduledTime] = useState(getLocalISOString(1));
   const quizId = searchParams.get('quizId');
   const topic  = searchParams.get('topic');
 
