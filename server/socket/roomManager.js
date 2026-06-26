@@ -32,21 +32,23 @@ RoomState shape:
 }
 */
 
-const createRoomState = (roomCode, hostSocketId, questions, difficulty, roomId, quizId) => {
+const createRoomState = (roomCode, hostSocketId, questions, difficulty, roomId, quizId, scheduledStartTime) => {
+  const initLimit = questions[0]?.timeLimit || getTimeLimit(difficulty);
   const roomState = {
     roomCode,
     hostSocketId,
     roomId,
     quizId,
+    scheduledStartTime: scheduledStartTime ? new Date(scheduledStartTime).getTime() : Date.now() + 5 * 60000,
     status: 'waiting',
     difficulty: difficulty || 'medium',
     currentQuestionIndex: 0,
-    timeLimit: getTimeLimit(difficulty),
+    timeLimit: initLimit,
     questions,
     players: new Map(), // socketId -> player details
     timerId: null,
     autoAdvanceTimerId: null,
-    timeRemaining: getTimeLimit(difficulty),
+    timeRemaining: initLimit,
   };
   activeRooms.set(roomCode, roomState);
   return roomState;

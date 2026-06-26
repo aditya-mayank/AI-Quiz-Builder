@@ -30,6 +30,15 @@ const questionSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    difficulty: {
+      type: String,
+      enum: ['easy', 'medium', 'hard'],
+      default: 'medium',
+    },
+    timeLimit: {
+      type: Number,
+      default: 30, // seconds
+    },
   },
   { _id: true } // Each embedded question gets its own _id so we can reference it in Attempt answers
 );

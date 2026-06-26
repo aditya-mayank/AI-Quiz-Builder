@@ -17,16 +17,17 @@ const buildSystemPrompt = () =>
   `You are an expert quiz creator. Your only job is to output a valid JSON array.
 Rules:
 - Return ONLY a raw JSON array. No markdown, no code fences, no explanation text.
-- Each element must be an object with EXACTLY these four keys:
+- Each element must be an object with EXACTLY these five keys:
     "questionText"  (string)  — the full question sentence
     "options"       (array)   — exactly 4 distinct answer strings
     "correctAnswer" (string)  — must be an exact copy of one of the options
     "explanation"   (string)  — a one-sentence explanation of why the answer is correct
+    "difficulty"    (string)  — either "easy", "medium", or "hard" (ensure a rich variety across the quiz)
 - Do not include any other keys.
 - The JSON must be parseable by JSON.parse() with no modifications.`;
 
 const buildUserPrompt = (topic, difficulty, questionCount) =>
-  `Create ${questionCount} ${difficulty}-difficulty quiz questions about: "${topic}".
+  `Create ${questionCount} multiple-choice quiz questions about: "${topic}". Include a balanced mixture of easy, medium, and hard difficulty questions.
 Return ONLY the JSON array. Start with [ and end with ].`;
 
 // ── JSON extraction: strips accidental markdown code fences ─────────────────
@@ -70,11 +71,19 @@ const validateQuestion = (q, index) => {
   if (typeof q.explanation !== 'string') {
     throw new Error(`Question ${index + 1}: "explanation" must be a string.`);
   }
+
+  const validDiffs = ['easy', 'medium', 'hard'];
+  const rawDiff = typeof q.difficulty === 'string' ? q.difficulty.toLowerCase().trim() : 'medium';
+  const finalDiff = validDiffs.includes(rawDiff) ? rawDiff : 'medium';
+  const timeLimit = finalDiff === 'hard' ? 45 : finalDiff === 'easy' ? 15 : 30;
+
   return {
     questionText: q.questionText.trim(),
     options: q.options.map((o) => o.trim()),
     correctAnswer: q.correctAnswer.trim(),
     explanation: q.explanation.trim(),
+    difficulty: finalDiff,
+    timeLimit: timeLimit,
   };
 };
 

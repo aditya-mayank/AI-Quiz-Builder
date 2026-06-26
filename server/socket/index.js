@@ -6,6 +6,23 @@ const { createRoomState, getRoomState, removeRoomState, getPlayerList, getTimeLi
 const AUTO_ADVANCE_DELAY = 5; // seconds to show results before auto-advancing
 
 module.exports = (io) => {
+  // ── Automated Contest Scheduler (runs every second) ─────────────────────
+  setInterval(() => {
+    const now = Date.now();
+    for (const [roomCode, roomState] of activeRooms.entries()) {
+      if (roomState.status === 'waiting' && roomState.scheduledStartTime <= now) {
+        console.log(`Contest ${roomCode} scheduled start time arrived! Launching contest.`);
+        roomState.status = 'active';
+        roomState.currentQuestionIndex = 0;
+        
+        io.to(roomCode).emit('contest_started', { roomCode });
+        io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: 'active' });
+        
+        sendQuestion(roomCode, roomState);
+      }
+    }
+  }, 1000);
+
   io.on('connection', (socket) => {
     console.log(`User connected: ${socket.id}`);
 
@@ -25,31 +42,40 @@ module.exports = (io) => {
 
         if (isHost) {
           if (!roomState) {
-            roomState = createRoomState(roomCode, socket.id, quiz.questions, quiz.difficulty, dbRoom._id, quiz._id);
+            roomState = createRoomState(roomCode, socket.id, quiz.questions, quiz.difficulty, dbRoom._id, quiz._id, dbRoom.scheduledStartTime);
           } else {
             const isReconnect = roomState.hostSocketId === null;
             roomState.hostSocketId = socket.id;
 
             if (isReconnect) {
-              // Clear the 60-second termination timeout
               if (roomState.hostTimeoutId) {
                 clearTimeout(roomState.hostTimeoutId);
                 roomState.hostTimeoutId = null;
               }
-              // Notify all players the host is back
               io.to(roomCode).emit('host_reconnected');
               console.log(`Host reconnected to room ${roomCode} — resuming game`);
 
-              // Resume the question timer if the game was active when host left
-              // Use setTimeout to defer until after the current JS tick so that
-              // sendQuestion (defined later in the same scope) is already initialized.
               if (roomState.status === 'active' || roomState.status === 'reviewing') {
                 setTimeout(() => sendQuestion(roomCode, roomState), 0);
               }
             }
           }
+
+          // Register host as a regular participant to compete when contest starts
+          roomState.players.set(socket.id, {
+            socketId: socket.id,
+            userId: user._id,
+            username: `${user.username || 'Creator'} (Host)`,
+            score: 0,
+            currentAnswer: null,
+            hasAnswered: false,
+            answeredAtTime: null,
+            questionAnswers: [],
+            isHost: true,
+          });
+
           socket.join(roomCode);
-          socket.emit('room_joined', { isHost: true, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
+          socket.emit('room_joined', { isHost: true, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
           socket.emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
         } else {
           if (!roomState) {
@@ -70,16 +96,14 @@ module.exports = (io) => {
             currentAnswer: null,
             hasAnswered: false,
             answeredAtTime: null,
-            // Track answers for each question index → { answer, isCorrect }
             questionAnswers: [],
           });
 
           socket.join(roomCode);
-          socket.emit('room_joined', { isHost: false, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
+          socket.emit('room_joined', { isHost: false, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
 
           io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
 
-          // Catch up if game is already in progress
           if (roomState.status === 'active') {
             const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
             socket.emit('new_question', {
@@ -98,7 +122,22 @@ module.exports = (io) => {
       }
     });
 
-    // ── Start Quiz ────────────────────────────────────────────────────────
+    // ── Cancel Quiz (Host only) ───────────────────────────────────────────
+    socket.on('cancel_quiz', async ({ roomCode }) => {
+      const roomState = getRoomState(roomCode);
+      if (!roomState || roomState.hostSocketId !== socket.id) return;
+      
+      console.log(`Host cancelled contest ${roomCode}`);
+      roomState.status = 'cancelled';
+      try {
+        await Room.findByIdAndUpdate(roomState.roomId, { status: 'cancelled' });
+      } catch (e) {}
+      
+      io.to(roomCode).emit('error', { message: 'The creator has cancelled this scheduled contest.' });
+      removeRoomState(roomCode);
+    });
+
+    // ── Start Quiz (Fallback if manual start is invoked) ──────────────────
     socket.on('start_quiz', ({ roomCode }) => {
       const roomState = getRoomState(roomCode);
       if (!roomState || roomState.hostSocketId !== socket.id) return;
@@ -106,12 +145,13 @@ module.exports = (io) => {
       roomState.status = 'active';
       roomState.currentQuestionIndex = 0;
       
+      io.to(roomCode).emit('contest_started', { roomCode });
       io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: 'active' });
 
       sendQuestion(roomCode, roomState);
     });
 
-    // ── Next Question (host can skip the auto-advance wait) ───────────────
+    // ── Next Question ─────────────────────────────────────────────────────
     socket.on('next_question', ({ roomCode }) => {
       const roomState = getRoomState(roomCode);
       if (!roomState || roomState.hostSocketId !== socket.id) return;
@@ -134,7 +174,6 @@ module.exports = (io) => {
       socket.emit('answer_accepted', { answer });
       io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
 
-      // Check if ALL players have answered
       let allAnswered = true;
       for (const [, p] of roomState.players.entries()) {
         if (!p.hasAnswered) {
@@ -156,7 +195,6 @@ module.exports = (io) => {
         if (roomState.hostSocketId === socket.id) {
           console.log(`Host left room ${roomCode} — pausing game`);
 
-          // Pause the active question timer so no time_up fires while host is gone
           if (roomState.timerId) {
             clearInterval(roomState.timerId);
             roomState.timerId = null;
@@ -166,17 +204,14 @@ module.exports = (io) => {
             roomState.autoAdvanceTimerId = null;
           }
 
-          // Notify all players the game is paused
           io.to(roomCode).emit('host_disconnected');
 
-          // Start a 60-second countdown. If host doesn't return, end the game gracefully.
           roomState.hostTimeoutId = setTimeout(async () => {
             console.log(`Host never returned to ${roomCode} — ending game.`);
-            io.to(roomCode).emit('error', { message: 'The host did not return. The game has ended.' });
+            io.to(roomCode).emit('error', { message: 'The host did not return. The contest has ended.' });
             removeRoomState(roomCode);
           }, 60 * 1000);
 
-          // Mark the host as disconnected so we know on reconnect
           roomState.hostSocketId = null;
 
         } else if (roomState.players.has(socket.id)) {
@@ -187,12 +222,13 @@ module.exports = (io) => {
     });
 
     // ── Helpers ────────────────────────────────────────────────────────────
-
     const sendQuestion = (roomCode, roomState) => {
       const q = roomState.questions[roomState.currentQuestionIndex];
-      roomState.timeRemaining = roomState.timeLimit;
+      const qLimit = q.timeLimit || roomState.timeLimit || 30;
+      
+      roomState.timeRemaining = qLimit;
+      roomState.timeLimit = qLimit;
 
-      // Reset player answers for the new question
       for (const [, player] of roomState.players.entries()) {
         player.hasAnswered = false;
         player.currentAnswer = null;
@@ -211,14 +247,12 @@ module.exports = (io) => {
       if (roomState.timerId) clearInterval(roomState.timerId);
       if (roomState.autoAdvanceTimerId) clearTimeout(roomState.autoAdvanceTimerId);
 
-      // Start server-side countdown
       roomState.timerId = setInterval(() => {
         roomState.timeRemaining--;
         if (roomState.timeRemaining <= 0) {
           clearInterval(roomState.timerId);
           roomState.timerId = null;
           
-          // Calculate scores AND record per-question answers
           const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
           for (const [, player] of roomState.players.entries()) {
             const isCorrect = player.hasAnswered && player.currentAnswer === currentQuestion.correctAnswer;
@@ -228,7 +262,6 @@ module.exports = (io) => {
               player.score += (1000 + timeBonus);
             }
 
-            // Record this question's answer for the Attempt document
             player.questionAnswers.push({
               questionId: currentQuestion._id,
               selectedOption: player.currentAnswer,
@@ -261,11 +294,9 @@ module.exports = (io) => {
       roomState.currentQuestionIndex++;
       
       if (roomState.currentQuestionIndex >= roomState.questions.length) {
-        // ── GAME OVER: Save attempts to MongoDB ──────────────────────────
         roomState.status = 'finished';
         const finalLeaderboard = getPlayerList(roomCode);
 
-        // Save each player's attempt to the database
         const attemptIds = {};
         try {
           for (const [, player] of roomState.players.entries()) {
@@ -280,7 +311,6 @@ module.exports = (io) => {
             attemptIds[player.userId] = attempt._id;
           }
 
-          // Update the Room document status to 'finished'
           await Room.findByIdAndUpdate(roomState.roomId, { status: 'finished' });
         } catch (err) {
           console.error('Failed to save attempts:', err);
