@@ -68,11 +68,19 @@ const removeRoomState = (roomCode) => {
   activeRooms.delete(roomCode);
 };
 
-// Returns a safe version of the player list (converted from Map to Array)
+// Returns a deduplicated player list sorted by score
 const getPlayerList = (roomCode) => {
   const room = getRoomState(roomCode);
   if (!room) return [];
-  return Array.from(room.players.values()).sort((a, b) => b.score - a.score);
+  const unique = new Map();
+  for (const p of room.players.values()) {
+    const key = (p.userId ? p.userId.toString() : null) || p.username;
+    // Prefer live socket connection over static db_ entry
+    if (!unique.has(key) || !p.socketId?.startsWith('db_')) {
+      unique.set(key, p);
+    }
+  }
+  return Array.from(unique.values()).sort((a, b) => b.score - a.score);
 };
 
 module.exports = {

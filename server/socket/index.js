@@ -53,6 +53,15 @@ module.exports = (io) => {
         const username = user?.username || (isHost ? 'Creator (Host)' : `Player_${socket.id.slice(0,4)}`);
         const userId = user?._id || user?.id || (isHost ? dbRoom.hostId : socket.id);
 
+        // Remove any existing db_ placeholder or prior socket entry for this combatant
+        if (userId || username) {
+          for (const [key, p] of roomState.players.entries()) {
+            if ((p.userId && p.userId.toString() === userId?.toString()) || p.username === username) {
+              roomState.players.delete(key);
+            }
+          }
+        }
+
         if (isHost) {
           roomState.hostSocketId = socket.id;
           if (roomState.hostTimeoutId) {
@@ -60,10 +69,6 @@ module.exports = (io) => {
             roomState.hostTimeoutId = null;
           }
           io.to(roomCode).emit('host_reconnected');
-
-          if (roomState.status === 'active' || roomState.status === 'reviewing') {
-            setTimeout(() => sendQuestion(roomCode, roomState), 0);
-          }
 
           roomState.players.set(socket.id, {
             socketId: socket.id,
@@ -79,6 +84,31 @@ module.exports = (io) => {
 
           socket.join(roomCode);
           socket.emit('room_joined', { isHost: true, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit, players: getPlayerList(roomCode) });
+
+          if (roomState.status === 'active') {
+            const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
+            if (currentQuestion) {
+              socket.emit('new_question', {
+                questionText: currentQuestion.questionText,
+                options: currentQuestion.options,
+                difficulty: currentQuestion.difficulty || roomState.difficulty || 'medium',
+                timeRemaining: roomState.timeRemaining,
+                timeLimit: roomState.timeLimit,
+                questionIndex: roomState.currentQuestionIndex,
+                totalQuestions: roomState.questions.length,
+              });
+            }
+          } else if (roomState.status === 'reviewing') {
+            const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
+            if (currentQuestion) {
+              socket.emit('time_up', {
+                correctAnswer: currentQuestion.correctAnswer,
+                explanation: currentQuestion.explanation,
+                leaderboard: getPlayerList(roomCode),
+                autoAdvanceIn: AUTO_ADVANCE_DELAY,
+              });
+            }
+          }
         } else {
           roomState.players.set(socket.id, {
             socketId: socket.id,
@@ -96,23 +126,27 @@ module.exports = (io) => {
 
           if (roomState.status === 'active') {
             const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
-            socket.emit('new_question', {
-              questionText: currentQuestion.questionText,
-              options: currentQuestion.options,
-              difficulty: currentQuestion.difficulty || roomState.difficulty || 'medium',
-              timeRemaining: roomState.timeRemaining,
-              timeLimit: roomState.timeLimit,
-              questionIndex: roomState.currentQuestionIndex,
-              totalQuestions: roomState.questions.length,
-            });
+            if (currentQuestion) {
+              socket.emit('new_question', {
+                questionText: currentQuestion.questionText,
+                options: currentQuestion.options,
+                difficulty: currentQuestion.difficulty || roomState.difficulty || 'medium',
+                timeRemaining: roomState.timeRemaining,
+                timeLimit: roomState.timeLimit,
+                questionIndex: roomState.currentQuestionIndex,
+                totalQuestions: roomState.questions.length,
+              });
+            }
           } else if (roomState.status === 'reviewing') {
             const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
-            socket.emit('time_up', {
-              correctAnswer: currentQuestion.correctAnswer,
-              explanation: currentQuestion.explanation,
-              leaderboard: getPlayerList(roomCode),
-              autoAdvanceIn: AUTO_ADVANCE_DELAY,
-            });
+            if (currentQuestion) {
+              socket.emit('time_up', {
+                correctAnswer: currentQuestion.correctAnswer,
+                explanation: currentQuestion.explanation,
+                leaderboard: getPlayerList(roomCode),
+                autoAdvanceIn: AUTO_ADVANCE_DELAY,
+              });
+            }
           }
         }
 
@@ -216,11 +250,7 @@ module.exports = (io) => {
           roomState.hostSocketId = null;
 
         } else if (roomState.players.has(socket.id)) {
-          const p = roomState.players.get(socket.id);
           roomState.players.delete(socket.id);
-          if (p && p.userId) {
-            Room.findByIdAndUpdate(roomState.roomId, { $pull: { players: p.userId } }).catch(() => {});
-          }
           io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
         }
       }

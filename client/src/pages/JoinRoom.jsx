@@ -36,7 +36,10 @@ const JoinRoom = () => {
   }, [searchTopic, timeFilter]);
 
   const handleJoin = async (e, customCode) => {
-    if (e) e.preventDefault();
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     const targetCode = (customCode || code).trim().toUpperCase();
     if (targetCode.length !== 6) {
       toast.error('Session access code must be exactly 6 characters.', 'Invalid Identifier');

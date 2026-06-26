@@ -67,7 +67,7 @@ const LiveQuiz = () => {
 
     const handleNewQuestion = (data) => {
       setQuestionDifficulty(data.difficulty || 'medium');
-      if (gameStateRef.current === 'waiting') {
+      if (gameStateRef.current === 'waiting' && !launchPromptOpen) {
         setPendingQuestion(data);
         if (!promptShownRef.current) {
           promptShownRef.current = true;
@@ -76,6 +76,7 @@ const LiveQuiz = () => {
       } else {
         setGameState('playing');
         gameStateRef.current = 'playing';
+        setLaunchPromptOpen(false);
         setCurrentQuestion(data);
         setTimeRemaining(data.timeRemaining);
         setTimeLimit(data.timeLimit || 15);
@@ -235,10 +236,13 @@ const LiveQuiz = () => {
                   onClick={() => {
                     setLaunchPromptOpen(false);
                     setGameState('playing');
+                    gameStateRef.current = 'playing';
                     if (pendingQuestion) {
                       setCurrentQuestion(pendingQuestion);
                       setTimeRemaining(pendingQuestion.timeRemaining);
                       setTimeLimit(pendingQuestion.timeLimit || 15);
+                    } else {
+                      socket.emit('join_room', { roomCode, user, isHost });
                     }
                   }}
                   className="flex-1 py-3.5 px-4 rounded-xl font-bold text-sm text-white transition-all bg-[var(--color-primary)] hover:opacity-90 shadow-lg"

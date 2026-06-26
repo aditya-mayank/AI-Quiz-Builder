@@ -12,6 +12,7 @@ const useAuthStore = create((set) => ({
       const res = await api.get('/auth/me');
       set({ user: res.data.user, isAuthenticated: true, isLoading: false });
     } catch (err) {
+      if (err.code === 'ERR_CANCELED' || err.name === 'CanceledError') return;
       if (err.response && (err.response.status === 401 || err.response.status === 403)) {
         set({ user: null, isAuthenticated: false, isLoading: false });
       } else {

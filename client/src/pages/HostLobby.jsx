@@ -30,7 +30,7 @@ const HostLobby = () => {
 
     const handleContestStarted = () => {
       toast.success('Contest launched automatically! You are now competing as a participant.', 'Contest Started');
-      navigate(`/play/${roomCode}`);
+      navigate(`/play/${roomCode}?host=true`);
     };
 
     const handleError = (err) => {
