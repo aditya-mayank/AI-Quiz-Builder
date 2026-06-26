@@ -19,8 +19,9 @@ const HostLobby = () => {
     socket.connect();
     socket.emit('join_room', { roomCode, user, isHost: true });
 
-    const handleJoined = ({ scheduledStartTime }) => {
+    const handleJoined = ({ scheduledStartTime, players: initPlayers }) => {
       if (scheduledStartTime) setStartTime(scheduledStartTime);
+      if (initPlayers) setPlayers(initPlayers);
     };
 
     const handleStateUpdate = (state) => {

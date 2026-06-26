@@ -14,6 +14,7 @@ module.exports = (io) => {
         console.log(`Contest ${roomCode} scheduled start time arrived! Launching contest.`);
         roomState.status = 'active';
         roomState.currentQuestionIndex = 0;
+        Room.findByIdAndUpdate(roomState.roomId, { status: 'active' }).catch(() => {});
         
         io.to(roomCode).emit('contest_started', { roomCode });
         io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: 'active' });
@@ -77,7 +78,7 @@ module.exports = (io) => {
           });
 
           socket.join(roomCode);
-          socket.emit('room_joined', { isHost: true, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
+          socket.emit('room_joined', { isHost: true, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit, players: getPlayerList(roomCode) });
         } else {
           roomState.players.set(socket.id, {
             socketId: socket.id,
@@ -91,7 +92,7 @@ module.exports = (io) => {
           });
 
           socket.join(roomCode);
-          socket.emit('room_joined', { isHost: false, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
+          socket.emit('room_joined', { isHost: false, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit, players: getPlayerList(roomCode) });
 
           if (roomState.status === 'active') {
             const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
@@ -107,7 +108,7 @@ module.exports = (io) => {
         }
 
         // Sync MongoDB players list
-        if (userId && typeof userId !== 'string') {
+        if (userId) {
           Room.findByIdAndUpdate(dbRoom._id, { $addToSet: { players: userId } }).catch(() => {});
         }
 
@@ -211,7 +212,11 @@ module.exports = (io) => {
           roomState.hostSocketId = null;
 
         } else if (roomState.players.has(socket.id)) {
+          const p = roomState.players.get(socket.id);
           roomState.players.delete(socket.id);
+          if (p && p.userId) {
+            Room.findByIdAndUpdate(roomState.roomId, { $pull: { players: p.userId } }).catch(() => {});
+          }
           io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
         }
       }

@@ -95,19 +95,24 @@ const getPublicRooms = async (req, res, next) => {
       .sort({ scheduledStartTime: 1 })
       .limit(30);
 
-    // Synchronize live in-memory waiting counts
-    const syncedRooms = rooms.map(r => {
+    const nowTime = Date.now();
+    const validRooms = [];
+    for (const r of rooms) {
       const rObj = r.toObject();
-      const state = getRoomState(r.roomCode);
+      if (rObj.status === 'waiting' && new Date(rObj.scheduledStartTime).getTime() < nowTime - 5 * 60000) {
+        Room.findByIdAndUpdate(rObj._id, { status: 'finished' }).catch(() => {});
+        continue;
+      }
+      const state = getRoomState(rObj.roomCode);
       if (state) {
         rObj.players = Array.from(state.players.values());
       }
-      return rObj;
-    });
+      validRooms.push(rObj);
+    }
 
     res.status(200).json({
       success: true,
-      data: syncedRooms
+      data: validRooms
     });
   } catch (error) {
     next(error);

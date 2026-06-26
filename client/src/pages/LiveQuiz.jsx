@@ -47,8 +47,9 @@ const LiveQuiz = () => {
       socket.emit('join_room', { roomCode, user, isHost: false });
     }
 
-    const handleJoined = ({ scheduledStartTime }) => {
+    const handleJoined = ({ scheduledStartTime, players: initPlayers }) => {
       if (scheduledStartTime) setScheduledTime(scheduledStartTime);
+      if (initPlayers) setPlayers(initPlayers);
     };
 
     const handleStateUpdate = (state) => {
@@ -182,21 +183,21 @@ const LiveQuiz = () => {
           <div className="w-16 h-16 rounded-2xl mx-auto mb-6 flex items-center justify-center text-[var(--color-primary)] bg-[var(--color-primary)]/10 border border-[var(--color-primary)]/20 animate-pulse">
             <IconGamepad size={32} />
           </div>
-          <h2 className="text-3xl font-bold text-white tracking-tight mb-2">Tournament Arena Open</h2>
+          <h2 className="text-3xl font-bold text-white tracking-tight mb-2">Assessment Arena Open</h2>
           <p className="text-[var(--color-muted)] text-sm mb-4">
-            {scheduledTime ? `Contest launches automatically in ${timeLeftStr || 'a few moments'}...` : 'Automated scheduled contest launch in progress...'}
+            {scheduledTime ? `Session begins automatically in ${timeLeftStr || 'a few moments'}...` : 'Automated session initialization in progress...'}
           </p>
           <p className="text-xs text-[var(--color-muted)] mb-6">
-            Active Arena Code: <span className="font-mono text-white font-bold tracking-wider px-2 py-0.5 bg-white/5 rounded border border-white/10 ml-1">{roomCode}</span>
+            Session Access PIN: <span className="font-mono text-white font-bold tracking-wider px-2 py-0.5 bg-white/5 rounded border border-white/10 ml-1">{roomCode}</span>
           </p>
 
           <div className="border-t border-[var(--color-border)] pt-6">
             <h3 className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider mb-4">
-              Registered Arena Combatants ({players.length})
+              Total Registered Participants: {players.length}
             </h3>
             <div className="flex flex-wrap justify-center gap-2 max-h-48 overflow-y-auto p-2">
               {players.length === 0 ? (
-                <span className="text-xs text-[var(--color-muted)] italic">Waiting for combatants to join...</span>
+                <span className="text-xs text-[var(--color-muted)] italic">Awaiting participants to join...</span>
               ) : (
                 players.map((p, idx) => (
                   <span key={idx} className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-white flex items-center gap-1.5">

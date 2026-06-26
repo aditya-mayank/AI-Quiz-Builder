@@ -57,7 +57,7 @@ const JoinRoom = () => {
     if (!iso) return 'Live Now';
     const d = new Date(iso);
     const diffMins = Math.floor((d - Date.now()) / 60000);
-    if (diffMins <= 0) return '🚀 Launching...';
+    if (diffMins <= 0) return 'Launching...';
     if (diffMins < 60) return `Starts in ${diffMins}m`;
     return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
@@ -90,7 +90,7 @@ const JoinRoom = () => {
             className="w-full px-6 py-3.5 rounded-xl text-white font-semibold text-sm transition-all duration-200 hover:opacity-95 active:scale-[0.98] disabled:opacity-30"
             style={{ background: 'linear-gradient(135deg, var(--color-primary), #9333ea)' }}
           >
-            {loading ? 'Connecting...' : 'Join Direct Arena →'}
+            {loading ? 'Connecting...' : 'Join Direct Arena'}
           </button>
         </form>
       </div>
@@ -124,8 +124,8 @@ const JoinRoom = () => {
             <div className="flex items-center gap-1 bg-black/20 p-1 rounded-xl border border-[var(--color-border)] w-full sm:w-auto overflow-x-auto">
               {[
                 { id: 'all',   label: 'All Upcoming' },
-                { id: 'soon',  label: '⚡ Next 30m'  },
-                { id: 'today', label: '📅 Today'     },
+                { id: 'soon',  label: 'Next 30 Minutes' },
+                { id: 'today', label: 'Today' },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -154,7 +154,7 @@ const JoinRoom = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {publicRooms.map((room) => {
               const startBadge = formatStartTime(room.scheduledStartTime);
-              const isStartingSoon = startBadge.includes('Starts in') || startBadge.includes('🚀');
+              const isStartingSoon = startBadge.includes('Starts in') || startBadge === 'Launching...';
               
               return (
                 <div
@@ -184,7 +184,7 @@ const JoinRoom = () => {
                     <span className="truncate max-w-[140px]">Host: {room.hostId?.username || 'Instructor'}</span>
                     <span className="flex items-center gap-1 text-white font-medium">
                       <IconUsers size={14} className="text-[var(--color-primary)]" />
-                      {room.players?.length || 0} Waiting
+                      {room.players?.length || 0} Registered Combatants
                     </span>
                   </div>
                 </div>
