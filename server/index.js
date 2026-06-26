@@ -45,6 +45,7 @@ const io = new Server(server, {
     credentials: true,
   }
 });
+app.set('io', io);
 
 // Import and initialize socket handlers
 const initSocketHandlers = require('./socket');

@@ -1,6 +1,6 @@
 const Room = require('../models/Room');
 const Quiz = require('../models/Quiz');
-const { createRoomState, getRoomState } = require('../socket/roomManager');
+const { createRoomState, getRoomState, getPlayerList } = require('../socket/roomManager');
 
 // Helper to generate a 6-character random alphanumeric string
 const generateRoomCode = () => {
@@ -140,4 +140,67 @@ const getRoomByCode = async (req, res, next) => {
   }
 };
 
-module.exports = { createRoom, getPublicRooms, getRoomByCode };
+const registerParticipant = async (req, res, next) => {
+  try {
+    const { roomCode } = req.params;
+    const userId = req.user.id;
+    const code = roomCode.toUpperCase();
+    
+    const room = await Room.findOneAndUpdate(
+      { roomCode: code },
+      { $addToSet: { players: userId } },
+      { new: true }
+    ).populate('hostId', 'username').populate('players', 'username');
+
+    if (!room) return res.status(404).json({ error: 'Room not found.' });
+
+    const state = getRoomState(code);
+    if (state) {
+      state.players.set(`db_${userId}`, {
+        socketId: `db_${userId}`,
+        userId,
+        username: req.user.username || 'Participant',
+        score: 0,
+      });
+      const io = req.app.get('io');
+      if (io) io.to(code).emit('room_state_update', { players: getPlayerList(code), status: state.status });
+    }
+
+    res.status(200).json({ success: true, data: room });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const unregisterParticipant = async (req, res, next) => {
+  try {
+    const { roomCode } = req.params;
+    const userId = req.user.id;
+    const code = roomCode.toUpperCase();
+
+    const room = await Room.findOneAndUpdate(
+      { roomCode: code },
+      { $pull: { players: userId } },
+      { new: true }
+    ).populate('hostId', 'username').populate('players', 'username');
+
+    if (!room) return res.status(404).json({ error: 'Room not found.' });
+
+    const state = getRoomState(code);
+    if (state) {
+      for (const [key, p] of state.players.entries()) {
+        if ((p.userId && p.userId.toString() === userId.toString()) || key === `db_${userId}`) {
+          state.players.delete(key);
+        }
+      }
+      const io = req.app.get('io');
+      if (io) io.to(code).emit('room_state_update', { players: getPlayerList(code), status: state.status });
+    }
+
+    res.status(200).json({ success: true, data: room });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = { createRoom, getPublicRooms, getRoomByCode, registerParticipant, unregisterParticipant };

@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import useAuthStore from '../store/useAuthStore';
 import { useSocket } from '../hooks/useSocket';
+import { unregisterFromRoom } from '../services/roomService';
 import { useToast } from '../components/Toast';
-import { IconGamepad, IconTrophy, IconMedal, IconWifiOff, IconLightbulb } from '../components/Icons';
+import { IconGamepad, IconTrophy, IconMedal, IconWifiOff, IconLightbulb, IconClock } from '../components/Icons';
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 const OPTION_COLORS = [
@@ -35,6 +36,8 @@ const LiveQuiz = () => {
   const [hostDisconnected, setHostDisconnected] = useState(false);
   const [scheduledTime, setScheduledTime] = useState(null);
   const [timeLeftStr, setTimeLeftStr] = useState('');
+  const [launchPromptOpen, setLaunchPromptOpen] = useState(false);
+  const [pendingQuestion, setPendingQuestion] = useState(null);
   const autoAdvanceRef = useRef(null);
   const toast = useToast();
 
@@ -59,13 +62,24 @@ const LiveQuiz = () => {
     };
 
     const handleNewQuestion = (data) => {
-      setGameState('playing');
-      setCurrentQuestion(data);
-      setTimeRemaining(data.timeRemaining);
-      setTimeLimit(data.timeLimit || 15);
-      setSelectedAnswer(data.mySelectedAnswer || null);
-      setCorrectAnswer(null);
-      setExplanation('');
+      if (gameState === 'waiting') {
+        setPendingQuestion(data);
+        setLaunchPromptOpen(true);
+      } else {
+        setGameState('playing');
+        setCurrentQuestion(data);
+        setTimeRemaining(data.timeRemaining);
+        setTimeLimit(data.timeLimit || 15);
+        setSelectedAnswer(data.mySelectedAnswer || null);
+        setCorrectAnswer(null);
+        setExplanation('');
+      }
+    };
+
+    const handleContestStarted = () => {
+      if (gameState === 'waiting') {
+        setLaunchPromptOpen(true);
+      }
     };
 
     const handleTimeUp = (data) => {
@@ -124,6 +138,7 @@ const LiveQuiz = () => {
     socket.on('room_joined', handleJoined);
     socket.on('room_state_update', handleStateUpdate);
     socket.on('new_question', handleNewQuestion);
+    socket.on('contest_started', handleContestStarted);
     socket.on('time_up', handleTimeUp);
     socket.on('quiz_finished', handleQuizFinished);
     socket.on('answer_accepted', handleAnswerAccepted);
@@ -136,11 +151,12 @@ const LiveQuiz = () => {
       if (scheduledTime) {
         const diff = scheduledTime - Date.now();
         if (diff <= 0) {
-          setTimeLeftStr('Starting...');
+          setTimeLeftStr('00m 00s');
+          if (gameState === 'waiting') setLaunchPromptOpen(true);
         } else {
-          const m = Math.floor(diff / 60000);
-          const s = Math.floor((diff % 60000) / 1000);
-          setTimeLeftStr(`${m}m ${s < 10 ? '0' : ''}${s}s`);
+          const m = Math.floor(diff / 60000).toString().padStart(2, '0');
+          const s = Math.floor((diff % 60000) / 1000).toString().padStart(2, '0');
+          setTimeLeftStr(`${m}m ${s}s`);
         }
       }
     }, 1000);
@@ -149,6 +165,7 @@ const LiveQuiz = () => {
       socket.off('room_joined', handleJoined);
       socket.off('room_state_update', handleStateUpdate);
       socket.off('new_question', handleNewQuestion);
+      socket.off('contest_started', handleContestStarted);
       socket.off('time_up', handleTimeUp);
       socket.off('quiz_finished', handleQuizFinished);
       socket.off('answer_accepted', handleAnswerAccepted);
@@ -158,7 +175,7 @@ const LiveQuiz = () => {
       clearInterval(timerInterval);
       if (autoAdvanceRef.current) clearInterval(autoAdvanceRef.current);
     };
-  }, [roomCode, user, isHost, socket, navigate, toast, players, scheduledTime]);
+  }, [roomCode, user, isHost, socket, navigate, toast, players, scheduledTime, gameState]);
 
   const handleSelectOption = (optionIndex) => {
     if (gameState !== 'playing' || timeRemaining <= 0) return;
@@ -171,6 +188,13 @@ const LiveQuiz = () => {
     socket.emit('next_question_force', { roomCode });
   };
 
+  const handleLeaveArena = async () => {
+    try {
+      await unregisterFromRoom(roomCode);
+    } catch (err) {}
+    navigate('/join');
+  };
+
   const timerPercent = timeLimit > 0 ? (timeRemaining / timeLimit) * 100 : 0;
   const timerColor = timeRemaining <= 3 ? '#ef4444' : timeRemaining <= 7 ? '#eab308' : '#22c55e';
   const circumference = 2 * Math.PI * 42;
@@ -178,20 +202,68 @@ const LiveQuiz = () => {
   // ── WAITING SCREEN ──────────────────────────────────────────────────
   if (gameState === 'waiting') {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen px-4 py-10">
+      <div className="flex flex-col items-center justify-center min-h-screen px-4 py-10 relative">
+        {/* Launch Prompt Modal Dialog */}
+        {launchPromptOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+            <div className="bg-[var(--color-surface)] border border-[var(--color-primary)] rounded-2xl p-8 max-w-md w-full shadow-2xl text-center flex flex-col gap-6 animate-in fade-in duration-200">
+              <div className="w-16 h-16 rounded-2xl bg-[var(--color-primary)]/10 text-[var(--color-primary)] border border-[var(--color-primary)]/20 flex items-center justify-center mx-auto">
+                <IconGamepad size={32} />
+              </div>
+              <div>
+                <h3 className="text-2xl font-bold text-white tracking-tight">Assessment Session Live</h3>
+                <p className="text-sm text-[var(--color-muted)] mt-2 leading-relaxed">
+                  The scheduled start time has arrived. The arena is active and ready for assessment submissions. Would you like to enter or leave?
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <button
+                  onClick={() => {
+                    setLaunchPromptOpen(false);
+                    setGameState('playing');
+                    if (pendingQuestion) {
+                      setCurrentQuestion(pendingQuestion);
+                      setTimeRemaining(pendingQuestion.timeRemaining);
+                      setTimeLimit(pendingQuestion.timeLimit || 15);
+                    }
+                  }}
+                  className="flex-1 py-3.5 px-4 rounded-xl font-bold text-sm text-white transition-all bg-[var(--color-primary)] hover:opacity-90 shadow-lg"
+                >
+                  Join Session Now
+                </button>
+                <button
+                  onClick={handleLeaveArena}
+                  className="py-3.5 px-4 rounded-xl font-semibold text-sm text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-all"
+                >
+                  Leave Arena
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="text-center max-w-lg w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-8 mb-6 shadow-xl">
           <div className="w-16 h-16 rounded-2xl mx-auto mb-6 flex items-center justify-center text-[var(--color-primary)] bg-[var(--color-primary)]/10 border border-[var(--color-primary)]/20 animate-pulse">
             <IconGamepad size={32} />
           </div>
           <h2 className="text-3xl font-bold text-white tracking-tight mb-2">Assessment Arena Open</h2>
-          <p className="text-[var(--color-muted)] text-sm mb-4">
-            {scheduledTime ? `Session begins automatically in ${timeLeftStr || 'a few moments'}...` : 'Automated session initialization in progress...'}
-          </p>
+          
+          {/* Prominent Digital Timer Box */}
+          <div className="my-6 p-6 rounded-2xl bg-black/40 border border-[var(--color-primary)]/40 flex flex-col items-center">
+            <span className="text-xs uppercase tracking-widest text-[var(--color-muted)] font-semibold mb-1 flex items-center gap-1.5">
+              <IconClock size={14} className="text-[var(--color-primary)]" />
+              Time Remaining Until Launch
+            </span>
+            <span className="text-4xl sm:text-5xl font-mono font-bold text-white tracking-wider mt-1">
+              {scheduledTime ? (timeLeftStr || '00m 00s') : 'Live Now'}
+            </span>
+          </div>
+
           <p className="text-xs text-[var(--color-muted)] mb-6">
             Session Access PIN: <span className="font-mono text-white font-bold tracking-wider px-2 py-0.5 bg-white/5 rounded border border-white/10 ml-1">{roomCode}</span>
           </p>
 
-          <div className="border-t border-[var(--color-border)] pt-6">
+          <div className="border-t border-[var(--color-border)] pt-6 mb-6">
             <h3 className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider mb-4">
               Total Registered Participants: {players.length}
             </h3>
@@ -207,6 +279,16 @@ const LiveQuiz = () => {
                 ))
               )}
             </div>
+          </div>
+
+          {/* Action Footer */}
+          <div className="pt-4 border-t border-[var(--color-border)] flex justify-center">
+            <button
+              onClick={handleLeaveArena}
+              className="py-2.5 px-6 rounded-xl text-xs font-semibold text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-all"
+            >
+              Cancel Registration & Leave Arena
+            </button>
           </div>
         </div>
       </div>

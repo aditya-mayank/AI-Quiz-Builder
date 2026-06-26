@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getRoom, getPublicRooms } from '../services/roomService';
+import { getRoom, getPublicRooms, registerForRoom, unregisterFromRoom } from '../services/roomService';
+import useAuthStore from '../store/useAuthStore';
 import { useToast } from '../components/Toast';
 import { IconGamepad, IconSearch, IconClock, IconUsers, IconSparkles } from '../components/Icons';
 
 const JoinRoom = () => {
+  const { user } = useAuthStore();
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [publicRooms, setPublicRooms] = useState([]);
@@ -53,6 +55,32 @@ const JoinRoom = () => {
     }
   };
 
+  const handleActionRegister = async (e, rCode) => {
+    e.stopPropagation();
+    if (!user) {
+      toast.error('Please log in to register for assessments.', 'Authentication Required');
+      return;
+    }
+    try {
+      await registerForRoom(rCode);
+      toast.success('Successfully registered! You are listed in the arena roster.', 'Registration Confirmed');
+      fetchFeed();
+    } catch (err) {
+      toast.error('Failed to register for assessment.', 'Action Error');
+    }
+  };
+
+  const handleActionUnregister = async (e, rCode) => {
+    e.stopPropagation();
+    try {
+      await unregisterFromRoom(rCode);
+      toast.info('Registration canceled.', 'Unregistered');
+      fetchFeed();
+    } catch (err) {
+      toast.error('Failed to cancel registration.', 'Action Error');
+    }
+  };
+
   const formatStartTime = (iso) => {
     if (!iso) return 'Live Now';
     const d = new Date(iso);
@@ -87,66 +115,68 @@ const JoinRoom = () => {
           <button
             type="submit"
             disabled={loading || code.length !== 6}
-            className="w-full px-6 py-3.5 rounded-xl text-white font-semibold text-sm transition-all duration-200 hover:opacity-95 active:scale-[0.98] disabled:opacity-30"
-            style={{ background: 'linear-gradient(135deg, var(--color-primary), #9333ea)' }}
+            className="w-full py-3.5 rounded-xl font-bold text-sm text-white transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg flex items-center justify-center gap-2 bg-[var(--color-primary)] hover:opacity-90"
           >
-            {loading ? 'Connecting...' : 'Join Direct Arena'}
+            {loading ? 'Validating Session...' : 'Enter Tournament Arena'}
           </button>
         </form>
       </div>
 
-      {/* ── Public Discovery Arena Feed ──────────────────────────────────── */}
-      <div className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 sm:p-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-[var(--color-border)]">
+      {/* ── Public Feed Section ──────────────────────────────────────────── */}
+      <div className="flex flex-col gap-6">
+        
+        {/* Section Header & Filters */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-border)] pb-6">
           <div>
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <h2 className="text-xl font-bold text-white tracking-tight">Public Tournament Feed</h2>
+              <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-[var(--color-primary)]/10 text-[var(--color-primary)] border border-[var(--color-primary)]/20">
+                {publicRooms.length} Active
+              </span>
             </div>
             <p className="text-xs text-[var(--color-muted)] mt-1">
-              Browse scheduled live & upcoming assessments open to all platform participants.
+              Discover public scheduled assessments and register as an arena combatant.
             </p>
           </div>
 
-          {/* Search & Filter Controls */}
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-            <div className="relative w-full sm:w-64">
-              <IconSearch size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-muted)]" />
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Search Input */}
+            <div className="relative flex-1 sm:w-64">
+              <IconSearch size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)]" />
               <input
                 type="text"
-                placeholder="Search topics..."
+                placeholder="Search topic keywords..."
                 value={searchTopic}
                 onChange={(e) => setSearchTopic(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-black/20 border border-[var(--color-border)] text-white placeholder-[var(--color-muted)] text-xs focus:outline-none focus:border-[var(--color-primary)]"
+                className="w-full text-xs pl-9 pr-4 py-2.5 rounded-xl text-white placeholder-[var(--color-muted)] focus:outline-none bg-[var(--color-surface)] border border-[var(--color-border)] focus:border-[var(--color-primary)]"
               />
             </div>
-            
-            <div className="flex items-center gap-1 bg-black/20 p-1 rounded-xl border border-[var(--color-border)] w-full sm:w-auto overflow-x-auto">
-              {[
-                { id: 'all',   label: 'All Upcoming' },
-                { id: 'soon',  label: 'Next 30 Minutes' },
-                { id: 'today', label: 'Today' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setTimeFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                    timeFilter === tab.id ? 'bg-[var(--color-primary)] text-white' : 'text-[var(--color-muted)] hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+
+            {/* Time Filter Pills */}
+            <div className="flex bg-[var(--color-surface)] p-1 rounded-xl border border-[var(--color-border)] text-xs font-semibold">
+              <button
+                onClick={() => setTimeFilter('all')}
+                className={`px-3 py-1.5 rounded-lg transition-all ${timeFilter === 'all' ? 'bg-[var(--color-primary)] text-white' : 'text-[var(--color-muted)] hover:text-white'}`}
+              >
+                All
+              </button>
+              <button
+                onClick={() => setTimeFilter('soon')}
+                className={`px-3 py-1.5 rounded-lg transition-all ${timeFilter === 'soon' ? 'bg-[var(--color-primary)] text-white' : 'text-[var(--color-muted)] hover:text-white'}`}
+              >
+                Next 30 Minutes
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Room Grid */}
+        {/* Room Feed Grid */}
         {fetchingFeed ? (
-          <div className="py-12 text-center text-xs text-[var(--color-muted)]">Loading tournament feed...</div>
+          <div className="text-center py-20 text-[var(--color-muted)] text-xs font-mono animate-pulse">
+            Synchronizing active public sessions...
+          </div>
         ) : publicRooms.length === 0 ? (
-          <div className="py-12 text-center flex flex-col items-center justify-center border border-dashed rounded-xl bg-black/10 border-[var(--color-border)]">
-            <IconSearch size={28} className="text-[var(--color-muted)] mb-2" />
+          <div className="text-center py-16 bg-[var(--color-surface)]/50 border border-[var(--color-border)] rounded-2xl p-8">
             <p className="text-sm font-medium text-white">No scheduled assessments found</p>
             <p className="text-xs text-[var(--color-muted)] mt-1">Try adjusting your topic search or scheduling filter above.</p>
           </div>
@@ -155,6 +185,7 @@ const JoinRoom = () => {
             {publicRooms.map((room) => {
               const startBadge = formatStartTime(room.scheduledStartTime);
               const isStartingSoon = startBadge.includes('Starts in') || startBadge === 'Launching...';
+              const isRegistered = room.players?.some(p => (p._id || p) === user?._id || p.username === user?.username);
               
               return (
                 <div
@@ -180,12 +211,39 @@ const JoinRoom = () => {
                     </h3>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-[var(--color-muted)] pt-3 border-t border-white/5">
-                    <span className="truncate max-w-[140px]">Host: {room.hostId?.username || 'Instructor'}</span>
-                    <span className="flex items-center gap-1 text-white font-medium">
-                      <IconUsers size={14} className="text-[var(--color-primary)]" />
-                      {room.players?.length || 0} Registered Combatants
-                    </span>
+                  <div className="flex flex-col gap-3 pt-3 border-t border-white/5">
+                    <div className="flex items-center justify-between text-xs text-[var(--color-muted)]">
+                      <span className="truncate max-w-[140px]">Host: {room.hostId?.username || 'Instructor'}</span>
+                      <span className="flex items-center gap-1 text-white font-medium">
+                        <IconUsers size={14} className="text-[var(--color-primary)]" />
+                        {room.players?.length || 0} Combatants
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      {isRegistered ? (
+                        <>
+                          <button
+                            onClick={(e) => handleJoin(e, room.roomCode)}
+                            className="flex-1 py-2 rounded-xl text-xs font-bold text-white bg-[var(--color-primary)] hover:opacity-90 transition-all text-center shadow"
+                          >
+                            Enter Arena
+                          </button>
+                          <button
+                            onClick={(e) => handleActionUnregister(e, room.roomCode)}
+                            className="py-2 px-3 rounded-xl text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 transition-all"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          onClick={(e) => handleActionRegister(e, room.roomCode)}
+                          className="w-full py-2 rounded-xl text-xs font-bold text-white bg-white/10 hover:bg-[var(--color-primary)] transition-all text-center border border-white/10"
+                        >
+                          Register for Arena
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

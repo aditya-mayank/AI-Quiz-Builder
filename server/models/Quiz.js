@@ -32,7 +32,7 @@ const questionSchema = new mongoose.Schema(
     },
     difficulty: {
       type: String,
-      enum: ['easy', 'medium', 'hard'],
+      enum: ['easy', 'medium', 'hard', 'mixed'],
       default: 'medium',
     },
     timeLimit: {
@@ -60,7 +60,7 @@ const quizSchema = new mongoose.Schema(
     },
     difficulty: {
       type: String,
-      enum: ['easy', 'medium', 'hard'],
+      enum: ['easy', 'medium', 'hard', 'mixed'],
       default: 'medium',
     },
     questions: {

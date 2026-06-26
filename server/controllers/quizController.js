@@ -76,9 +76,9 @@ const generateQuiz = async (req, res, next) => {
     if (!topic || typeof topic !== 'string' || topic.trim() === '') {
       return res.status(400).json({ error: 'Please provide a quiz topic.' });
     }
-    const validDifficulties = ['easy', 'medium', 'hard'];
+    const validDifficulties = ['easy', 'medium', 'hard', 'mixed'];
     if (!validDifficulties.includes(difficulty)) {
-      return res.status(400).json({ error: 'Difficulty must be easy, medium, or hard.' });
+      return res.status(400).json({ error: 'Difficulty must be easy, medium, hard, or mixed.' });
     }
     const count = parseInt(questionCount, 10);
     if (isNaN(count) || count < 1 || count > 20) {
