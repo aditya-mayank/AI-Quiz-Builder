@@ -22,6 +22,8 @@
 | AI Quiz Generation | Enter any topic — Gemini AI generates structured assessments with mixed difficulty tiers and tailored time limits |
 | Public Discovery Arena | Browse scheduled live and upcoming tournaments open to all platform participants with real-time topic searching |
 | Automated Scheduling | Tournaments launch automatically at exact scheduled timestamps via an in-memory 1-second WebSocket ticker |
+| Instant Gameplay Hydration | Late-joining participants and instructors instantly render active question cards without getting stuck on waiting screens |
+| Instructor Lobby Recovery | Dedicated management controls (Host Lobby, Cancel Quiz) on discovery cards and persistent overview dashboard banners |
 | Instructor Participation | Once scheduled contests launch, the host transitions automatically to compete alongside participants on the leaderboard |
 | Adaptive Difficulty Timers | Questions enforce dynamic per-item limits (Easy: 15s, Medium: 30s, Hard: 45s) validated server-side |
 | Server-Authoritative Timers | Countdown ticks run strictly on the server — clients cannot manipulate local clocks to gain an advantage |
@@ -209,6 +211,8 @@ The application will be accessible at `http://localhost:5173`.
 - **Implemented fault-tolerant disconnection recovery** where host drops pause active countdowns and initialize a 60-second recovery window; upon reconnection, room state restores seamlessly without session teardown or attempt loss.
 
 - **Developed MongoDB aggregation pipelines** computing multi-dimensional user analytics (accuracy categorized by difficulty tier, lifetime scores, attempt completion ratios) in a single database round-trip via `$facet`, `$lookup`, and `$group` stages.
+
+- **Architected instant gameplay hydration and host recovery** utilizing enriched initial socket handshakes (`room_joined`) and frontend state machines, allowing latecomers to sync live questions sub-second and enabling instructors to manage or cancel lobbies from any discovery feed.
 
 ---
 
