@@ -99,17 +99,21 @@ module.exports = (io) => {
             socket.emit('new_question', {
               questionText: currentQuestion.questionText,
               options: currentQuestion.options,
+              difficulty: currentQuestion.difficulty || roomState.difficulty || 'medium',
               timeRemaining: roomState.timeRemaining,
               timeLimit: roomState.timeLimit,
               questionIndex: roomState.currentQuestionIndex,
               totalQuestions: roomState.questions.length,
             });
+          } else if (roomState.status === 'reviewing') {
+            const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
+            socket.emit('time_up', {
+              correctAnswer: currentQuestion.correctAnswer,
+              explanation: currentQuestion.explanation,
+              leaderboard: getPlayerList(roomCode),
+              autoAdvanceIn: AUTO_ADVANCE_DELAY,
+            });
           }
-        }
-
-        // Sync MongoDB players list
-        if (userId) {
-          Room.findByIdAndUpdate(dbRoom._id, { $addToSet: { players: userId } }).catch(() => {});
         }
 
         io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
@@ -239,6 +243,7 @@ module.exports = (io) => {
       io.to(roomCode).emit('new_question', {
         questionText: q.questionText,
         options: q.options,
+        difficulty: q.difficulty || roomState.difficulty || 'medium',
         timeRemaining: roomState.timeRemaining,
         timeLimit: roomState.timeLimit,
         questionIndex: roomState.currentQuestionIndex,

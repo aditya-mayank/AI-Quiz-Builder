@@ -1,5 +1,6 @@
 const Room = require('../models/Room');
 const Quiz = require('../models/Quiz');
+const User = require('../models/User');
 const { createRoomState, getRoomState, getPlayerList } = require('../socket/roomManager');
 
 // Helper to generate a 6-character random alphanumeric string
@@ -146,20 +147,23 @@ const registerParticipant = async (req, res, next) => {
     const userId = req.user.id;
     const code = roomCode.toUpperCase();
     
-    const room = await Room.findOneAndUpdate(
-      { roomCode: code },
-      { $addToSet: { players: userId } },
-      { new: true }
-    ).populate('hostId', 'username').populate('players', 'username');
+    const userDoc = await User.findById(userId);
+    const username = userDoc ? userDoc.username : 'Combatant';
 
+    const room = await Room.findOne({ roomCode: code }).populate('hostId', 'username');
     if (!room) return res.status(404).json({ error: 'Room not found.' });
+
+    if (!room.players.some(p => p.userId && p.userId.toString() === userId.toString())) {
+      room.players.push({ userId, username, score: 0 });
+      await room.save();
+    }
 
     const state = getRoomState(code);
     if (state) {
       state.players.set(`db_${userId}`, {
         socketId: `db_${userId}`,
         userId,
-        username: req.user.username || 'Participant',
+        username,
         score: 0,
       });
       const io = req.app.get('io');
@@ -178,13 +182,11 @@ const unregisterParticipant = async (req, res, next) => {
     const userId = req.user.id;
     const code = roomCode.toUpperCase();
 
-    const room = await Room.findOneAndUpdate(
-      { roomCode: code },
-      { $pull: { players: userId } },
-      { new: true }
-    ).populate('hostId', 'username').populate('players', 'username');
-
+    const room = await Room.findOne({ roomCode: code }).populate('hostId', 'username');
     if (!room) return res.status(404).json({ error: 'Room not found.' });
+
+    room.players = room.players.filter(p => !p.userId || p.userId.toString() !== userId.toString());
+    await room.save();
 
     const state = getRoomState(code);
     if (state) {

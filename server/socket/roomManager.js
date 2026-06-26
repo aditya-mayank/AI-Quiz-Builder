@@ -8,9 +8,9 @@ const activeRooms = new Map();
 
 // Difficulty-based time limits (in seconds)
 const TIME_LIMITS = {
-  easy: 25,
-  medium: 15,
-  hard: 10,
+  easy: 15,
+  medium: 30,
+  hard: 45,
 };
 
 const getTimeLimit = (difficulty) => TIME_LIMITS[difficulty] || 15;

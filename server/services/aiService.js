@@ -114,7 +114,10 @@ const attemptGeneration = async (topic, difficulty, questionCount) => {
     throw new Error('AI returned an empty array.');
   }
 
-  return parsed.map(validateQuestion);
+  const validated = parsed.map(validateQuestion);
+  const diffOrder = { easy: 1, medium: 2, hard: 3 };
+  validated.sort((a, b) => diffOrder[a.difficulty] - diffOrder[b.difficulty]);
+  return validated;
 };
 
 // ── Public API: one retry on failure ─────────────────────────────────────────

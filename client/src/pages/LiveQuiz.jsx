@@ -38,7 +38,11 @@ const LiveQuiz = () => {
   const [timeLeftStr, setTimeLeftStr] = useState('');
   const [launchPromptOpen, setLaunchPromptOpen] = useState(false);
   const [pendingQuestion, setPendingQuestion] = useState(null);
+  const [questionDifficulty, setQuestionDifficulty] = useState('medium');
   const autoAdvanceRef = useRef(null);
+  const gameStateRef = useRef('waiting');
+  gameStateRef.current = gameState;
+  const promptShownRef = useRef(false);
   const toast = useToast();
 
   useEffect(() => {
@@ -57,16 +61,21 @@ const LiveQuiz = () => {
 
     const handleStateUpdate = (state) => {
       setPlayers(state.players);
-      const me = state.players.find(p => p.username === user?.username);
+      const me = state.players?.find(p => p.username === user?.username);
       if (me) setMyScore(me.score);
     };
 
     const handleNewQuestion = (data) => {
-      if (gameState === 'waiting') {
+      setQuestionDifficulty(data.difficulty || 'medium');
+      if (gameStateRef.current === 'waiting') {
         setPendingQuestion(data);
-        setLaunchPromptOpen(true);
+        if (!promptShownRef.current) {
+          promptShownRef.current = true;
+          setLaunchPromptOpen(true);
+        }
       } else {
         setGameState('playing');
+        gameStateRef.current = 'playing';
         setCurrentQuestion(data);
         setTimeRemaining(data.timeRemaining);
         setTimeLimit(data.timeLimit || 15);
@@ -77,13 +86,15 @@ const LiveQuiz = () => {
     };
 
     const handleContestStarted = () => {
-      if (gameState === 'waiting') {
+      if (gameStateRef.current === 'waiting' && !promptShownRef.current) {
+        promptShownRef.current = true;
         setLaunchPromptOpen(true);
       }
     };
 
     const handleTimeUp = (data) => {
       setGameState('time_up');
+      gameStateRef.current = 'time_up';
       setCorrectAnswer(data.correctAnswer);
       setExplanation(data.explanation || '');
       setTimeRemaining(0);
@@ -103,11 +114,9 @@ const LiveQuiz = () => {
 
     const handleQuizFinished = (data) => {
       setGameState('finished');
+      gameStateRef.current = 'finished';
       if (data.attemptIds && user) {
-        const me = players.find(p => p.username === user.username);
-        if (me && data.attemptIds[me.userId]) {
-          setMyAttemptId(data.attemptIds[me.userId]);
-        }
+        setMyAttemptId(data.attemptIds[user._id || user.id]);
       }
       if (autoAdvanceRef.current) clearInterval(autoAdvanceRef.current);
     };
@@ -117,11 +126,11 @@ const LiveQuiz = () => {
     };
 
     const handleError = (err) => {
-      if (err.message.includes('already finished')) {
+      if (err.message?.includes('already finished')) {
         toast.error(err.message, 'Session Completed');
         navigate('/dashboard');
       } else {
-        toast.error(err.message, 'Sync Error');
+        toast.error(err.message || 'Error sync', 'Sync Error');
       }
     };
 
@@ -146,21 +155,6 @@ const LiveQuiz = () => {
     socket.on('host_disconnected', handleHostDisconnected);
     socket.on('host_reconnected', handleHostReconnected);
 
-    const timerInterval = setInterval(() => {
-      setTimeRemaining(prev => (prev <= 0 ? 0 : prev - 1));
-      if (scheduledTime) {
-        const diff = scheduledTime - Date.now();
-        if (diff <= 0) {
-          setTimeLeftStr('00m 00s');
-          if (gameState === 'waiting') setLaunchPromptOpen(true);
-        } else {
-          const m = Math.floor(diff / 60000).toString().padStart(2, '0');
-          const s = Math.floor((diff % 60000) / 1000).toString().padStart(2, '0');
-          setTimeLeftStr(`${m}m ${s}s`);
-        }
-      }
-    }, 1000);
-
     return () => {
       socket.off('room_joined', handleJoined);
       socket.off('room_state_update', handleStateUpdate);
@@ -172,10 +166,30 @@ const LiveQuiz = () => {
       socket.off('error', handleError);
       socket.off('host_disconnected', handleHostDisconnected);
       socket.off('host_reconnected', handleHostReconnected);
-      clearInterval(timerInterval);
       if (autoAdvanceRef.current) clearInterval(autoAdvanceRef.current);
     };
-  }, [roomCode, user, isHost, socket, navigate, toast, players, scheduledTime, gameState]);
+  }, [roomCode, user, isHost, socket, navigate, toast]);
+
+  useEffect(() => {
+    const timerInterval = setInterval(() => {
+      setTimeRemaining(prev => (prev <= 0 ? 0 : prev - 1));
+      if (scheduledTime) {
+        const diff = scheduledTime - Date.now();
+        if (diff <= 0) {
+          setTimeLeftStr('00m 00s');
+          if (gameStateRef.current === 'waiting' && !promptShownRef.current) {
+            promptShownRef.current = true;
+            setLaunchPromptOpen(true);
+          }
+        } else {
+          const m = Math.floor(diff / 60000).toString().padStart(2, '0');
+          const s = Math.floor((diff % 60000) / 1000).toString().padStart(2, '0');
+          setTimeLeftStr(`${m}m ${s}s`);
+        }
+      }
+    }, 1000);
+    return () => clearInterval(timerInterval);
+  }, [scheduledTime]);
 
   const handleSelectOption = (optionIndex) => {
     if (gameState !== 'playing' || timeRemaining <= 0) return;
@@ -415,7 +429,7 @@ const LiveQuiz = () => {
             className="px-2.5 py-1 rounded text-[10px] font-mono font-bold tracking-wider uppercase"
             style={{ background: 'rgba(124,58,237,0.12)', color: 'var(--color-primary)' }}
           >
-            {currentQuestion?.difficulty} Tier
+            {currentQuestion?.difficulty || questionDifficulty} Tier
           </span>
         </div>
 
