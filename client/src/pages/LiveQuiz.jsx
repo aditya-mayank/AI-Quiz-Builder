@@ -33,6 +33,8 @@ const LiveQuiz = () => {
   const [myScore, setMyScore] = useState(0);
   const [myAttemptId, setMyAttemptId] = useState(null);
   const [hostDisconnected, setHostDisconnected] = useState(false);
+  const [scheduledTime, setScheduledTime] = useState(null);
+  const [timeLeftStr, setTimeLeftStr] = useState('');
   const autoAdvanceRef = useRef(null);
   const toast = useToast();
 
@@ -44,6 +46,10 @@ const LiveQuiz = () => {
     } else {
       socket.emit('join_room', { roomCode, user, isHost: false });
     }
+
+    const handleJoined = ({ scheduledStartTime }) => {
+      if (scheduledStartTime) setScheduledTime(scheduledStartTime);
+    };
 
     const handleStateUpdate = (state) => {
       setPlayers(state.players);
@@ -114,6 +120,7 @@ const LiveQuiz = () => {
       toast.success('The host reconnected! Resuming state execution.', 'Host Active');
     };
 
+    socket.on('room_joined', handleJoined);
     socket.on('room_state_update', handleStateUpdate);
     socket.on('new_question', handleNewQuestion);
     socket.on('time_up', handleTimeUp);
@@ -125,9 +132,20 @@ const LiveQuiz = () => {
 
     const timerInterval = setInterval(() => {
       setTimeRemaining(prev => (prev <= 0 ? 0 : prev - 1));
+      if (scheduledTime) {
+        const diff = scheduledTime - Date.now();
+        if (diff <= 0) {
+          setTimeLeftStr('Starting...');
+        } else {
+          const m = Math.floor(diff / 60000);
+          const s = Math.floor((diff % 60000) / 1000);
+          setTimeLeftStr(`${m}m ${s < 10 ? '0' : ''}${s}s`);
+        }
+      }
     }, 1000);
 
     return () => {
+      socket.off('room_joined', handleJoined);
       socket.off('room_state_update', handleStateUpdate);
       socket.off('new_question', handleNewQuestion);
       socket.off('time_up', handleTimeUp);
@@ -139,7 +157,7 @@ const LiveQuiz = () => {
       clearInterval(timerInterval);
       if (autoAdvanceRef.current) clearInterval(autoAdvanceRef.current);
     };
-  }, [roomCode, user, isHost, socket, navigate, toast, players]);
+  }, [roomCode, user, isHost, socket, navigate, toast, players, scheduledTime]);
 
   const handleSelectOption = (optionIndex) => {
     if (gameState !== 'playing' || timeRemaining <= 0) return;
@@ -159,21 +177,35 @@ const LiveQuiz = () => {
   // ── WAITING SCREEN ──────────────────────────────────────────────────
   if (gameState === 'waiting') {
     return (
-      <div className="flex items-center justify-center min-h-screen px-4 py-10">
-        <div className="text-center max-w-md">
+      <div className="flex flex-col items-center justify-center min-h-screen px-4 py-10">
+        <div className="text-center max-w-lg w-full bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-8 mb-6 shadow-xl">
           <div className="w-16 h-16 rounded-2xl mx-auto mb-6 flex items-center justify-center text-[var(--color-primary)] bg-[var(--color-primary)]/10 border border-[var(--color-primary)]/20 animate-pulse">
             <IconGamepad size={32} />
           </div>
-          <h2 className="text-3xl font-bold text-white tracking-tight mb-2">Synchronizing State</h2>
-          <p className="text-[var(--color-muted)] text-sm mb-4">Awaiting host trigger event...</p>
-          <p className="text-xs text-[var(--color-muted)]">
-            Active Room ID: <span className="font-mono text-white font-bold tracking-wider px-2 py-0.5 bg-white/5 rounded border border-white/10 ml-1">{roomCode}</span>
+          <h2 className="text-3xl font-bold text-white tracking-tight mb-2">Tournament Arena Open</h2>
+          <p className="text-[var(--color-muted)] text-sm mb-4">
+            {scheduledTime ? `Contest launches automatically in ${timeLeftStr || 'a few moments'}...` : 'Automated scheduled contest launch in progress...'}
           </p>
-          <div className="mt-8 flex justify-center gap-1.5">
-            {[0,1,2].map(i => (
-              <div key={i} className="w-2 h-2 rounded-full bg-[var(--color-primary)]"
-                style={{ animation: `pulse 1.4s ease-in-out ${i * 0.2}s infinite` }} />
-            ))}
+          <p className="text-xs text-[var(--color-muted)] mb-6">
+            Active Arena Code: <span className="font-mono text-white font-bold tracking-wider px-2 py-0.5 bg-white/5 rounded border border-white/10 ml-1">{roomCode}</span>
+          </p>
+
+          <div className="border-t border-[var(--color-border)] pt-6">
+            <h3 className="text-xs font-semibold text-[var(--color-muted)] uppercase tracking-wider mb-4">
+              Registered Arena Combatants ({players.length})
+            </h3>
+            <div className="flex flex-wrap justify-center gap-2 max-h-48 overflow-y-auto p-2">
+              {players.length === 0 ? (
+                <span className="text-xs text-[var(--color-muted)] italic">Waiting for combatants to join...</span>
+              ) : (
+                players.map((p, idx) => (
+                  <span key={idx} className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-medium text-white flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    {p.username}
+                  </span>
+                ))
+              )}
+            </div>
           </div>
         </div>
       </div>

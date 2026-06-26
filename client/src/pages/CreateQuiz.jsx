@@ -15,6 +15,7 @@ const DIFFICULTIES = [
   { value: 'easy',   label: 'Easy',   color: '#22c55e', desc: 'Standard foundational concepts' },
   { value: 'medium', label: 'Medium', color: '#f59e0b', desc: 'Balanced multi-step reasoning'  },
   { value: 'hard',   label: 'Hard',   color: '#ef4444', desc: 'Advanced edge cases & depth'    },
+  { value: 'mixed',  label: 'Mixed',  color: '#a855f7', desc: 'Varied adaptive tiers'          },
 ];
 
 // ── Skeleton loader shown while generating ───────────────────────────────────
@@ -166,7 +167,7 @@ const CreateQuiz = () => {
                 <label className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
                   Difficulty Tier
                 </label>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {DIFFICULTIES.map((d) => {
                     const selected = form.difficulty === d.value;
                     return (

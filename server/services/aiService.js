@@ -26,9 +26,12 @@ Rules:
 - Do not include any other keys.
 - The JSON must be parseable by JSON.parse() with no modifications.`;
 
-const buildUserPrompt = (topic, difficulty, questionCount) =>
-  `Create ${questionCount} multiple-choice quiz questions about: "${topic}". Include a balanced mixture of easy, medium, and hard difficulty questions.
-Return ONLY the JSON array. Start with [ and end with ].`;
+const buildUserPrompt = (topic, difficulty, questionCount) => {
+  const tierInstruction = (difficulty === 'mixed' || !difficulty)
+    ? 'Include a rich variety of easy, medium, and hard difficulty questions.'
+    : `All questions must be strictly of "${difficulty}" difficulty tier.`;
+  return `Create ${questionCount} multiple-choice quiz questions about: "${topic}". ${tierInstruction}\nReturn ONLY the JSON array. Start with [ and end with ].`;
+};
 
 // ── JSON extraction: strips accidental markdown code fences ─────────────────
 const extractJSON = (rawText) => {

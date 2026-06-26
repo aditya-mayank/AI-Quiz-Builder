@@ -1,5 +1,6 @@
 const Room = require('../models/Room');
 const Quiz = require('../models/Quiz');
+const { createRoomState, getRoomState } = require('../socket/roomManager');
 
 // Helper to generate a 6-character random alphanumeric string
 const generateRoomCode = () => {
@@ -27,12 +28,10 @@ const createRoom = async (req, res, next) => {
       return res.status(404).json({ error: 'Quiz not found.' });
     }
 
-    // Ensure the user creating the room is the host of the quiz
     if (quiz.hostId.toString() !== req.user.id) {
       return res.status(403).json({ error: 'Not authorized to host this quiz.' });
     }
 
-    // Generate a unique room code
     let roomCode;
     let isUnique = false;
     while (!isUnique) {
@@ -55,6 +54,9 @@ const createRoom = async (req, res, next) => {
       status: 'waiting',
       players: []
     });
+
+    // Immediately initialize in-memory room state so the automated scheduler tracks it
+    createRoomState(roomCode, null, quiz.questions, quiz.difficulty, room._id, quiz._id, startTime);
 
     res.status(201).json({
       success: true,
@@ -89,12 +91,23 @@ const getPublicRooms = async (req, res, next) => {
 
     const rooms = await Room.find(query)
       .populate('hostId', 'username')
+      .populate('players', 'username')
       .sort({ scheduledStartTime: 1 })
       .limit(30);
 
+    // Synchronize live in-memory waiting counts
+    const syncedRooms = rooms.map(r => {
+      const rObj = r.toObject();
+      const state = getRoomState(r.roomCode);
+      if (state) {
+        rObj.players = Array.from(state.players.values());
+      }
+      return rObj;
+    });
+
     res.status(200).json({
       success: true,
-      data: rooms
+      data: syncedRooms
     });
   } catch (error) {
     next(error);
@@ -107,8 +120,6 @@ const getPublicRooms = async (req, res, next) => {
 const getRoomByCode = async (req, res, next) => {
   try {
     const { roomCode } = req.params;
-    
-    // Convert to uppercase since room codes are saved as uppercase
     const room = await Room.findOne({ roomCode: roomCode.toUpperCase() });
     
     if (!room) {

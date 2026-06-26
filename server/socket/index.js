@@ -40,32 +40,34 @@ module.exports = (io) => {
         let roomState = getRoomState(roomCode);
         const quiz = dbRoom.quizId;
 
+        if (!roomState) {
+          roomState = createRoomState(roomCode, socket.id, quiz.questions, quiz.difficulty, dbRoom._id, quiz._id, dbRoom.scheduledStartTime);
+        }
+
+        if (roomState.status === 'finished') {
+          socket.emit('error', { message: 'This quiz has already finished.' });
+          return;
+        }
+
+        const username = user?.username || (isHost ? 'Creator (Host)' : `Player_${socket.id.slice(0,4)}`);
+        const userId = user?._id || user?.id || (isHost ? dbRoom.hostId : socket.id);
+
         if (isHost) {
-          if (!roomState) {
-            roomState = createRoomState(roomCode, socket.id, quiz.questions, quiz.difficulty, dbRoom._id, quiz._id, dbRoom.scheduledStartTime);
-          } else {
-            const isReconnect = roomState.hostSocketId === null;
-            roomState.hostSocketId = socket.id;
+          roomState.hostSocketId = socket.id;
+          if (roomState.hostTimeoutId) {
+            clearTimeout(roomState.hostTimeoutId);
+            roomState.hostTimeoutId = null;
+          }
+          io.to(roomCode).emit('host_reconnected');
 
-            if (isReconnect) {
-              if (roomState.hostTimeoutId) {
-                clearTimeout(roomState.hostTimeoutId);
-                roomState.hostTimeoutId = null;
-              }
-              io.to(roomCode).emit('host_reconnected');
-              console.log(`Host reconnected to room ${roomCode} — resuming game`);
-
-              if (roomState.status === 'active' || roomState.status === 'reviewing') {
-                setTimeout(() => sendQuestion(roomCode, roomState), 0);
-              }
-            }
+          if (roomState.status === 'active' || roomState.status === 'reviewing') {
+            setTimeout(() => sendQuestion(roomCode, roomState), 0);
           }
 
-          // Register host as a regular participant to compete when contest starts
           roomState.players.set(socket.id, {
             socketId: socket.id,
-            userId: user._id,
-            username: `${user.username || 'Creator'} (Host)`,
+            userId,
+            username: `${username} (Host)`,
             score: 0,
             currentAnswer: null,
             hasAnswered: false,
@@ -76,22 +78,11 @@ module.exports = (io) => {
 
           socket.join(roomCode);
           socket.emit('room_joined', { isHost: true, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
-          socket.emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
         } else {
-          if (!roomState) {
-            socket.emit('error', { message: 'Host has not opened the room yet. Please wait.' });
-            return;
-          }
-          
-          if (roomState.status === 'finished') {
-            socket.emit('error', { message: 'This quiz has already finished.' });
-            return;
-          }
-
           roomState.players.set(socket.id, {
             socketId: socket.id,
-            userId: user._id,
-            username: user.username,
+            userId,
+            username,
             score: 0,
             currentAnswer: null,
             hasAnswered: false,
@@ -101,8 +92,6 @@ module.exports = (io) => {
 
           socket.join(roomCode);
           socket.emit('room_joined', { isHost: false, scheduledStartTime: roomState.scheduledStartTime, difficulty: roomState.difficulty, timeLimit: roomState.timeLimit });
-
-          io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
 
           if (roomState.status === 'active') {
             const currentQuestion = roomState.questions[roomState.currentQuestionIndex];
@@ -116,6 +105,13 @@ module.exports = (io) => {
             });
           }
         }
+
+        // Sync MongoDB players list
+        if (userId && typeof userId !== 'string') {
+          Room.findByIdAndUpdate(dbRoom._id, { $addToSet: { players: userId } }).catch(() => {});
+        }
+
+        io.to(roomCode).emit('room_state_update', { players: getPlayerList(roomCode), status: roomState.status });
       } catch (err) {
         console.error('join_room error:', err);
         socket.emit('error', { message: 'Failed to join room' });
@@ -125,7 +121,7 @@ module.exports = (io) => {
     // ── Cancel Quiz (Host only) ───────────────────────────────────────────
     socket.on('cancel_quiz', async ({ roomCode }) => {
       const roomState = getRoomState(roomCode);
-      if (!roomState || roomState.hostSocketId !== socket.id) return;
+      if (!roomState) return;
       
       console.log(`Host cancelled contest ${roomCode}`);
       roomState.status = 'cancelled';
